@@ -23,7 +23,8 @@
    types it), each texel saying what is there (a stem, a leaf, a petal, a
    bloom's heart), in the colour it is to be struck in and with the set of
    characters it is to be struck from (see SETS). The colours are the
-   photograph's (see TINT); in Mono they are their own grays.
+   photograph's (see TINT). In Mono it is a picture in grays of its own,
+   under a light of its own that comes from one side (see MONO).
    ========================================================================== */
 
 import { FULLSCREEN, createStage, createPrograms, createGlide } from "./stage.js";
@@ -416,6 +417,85 @@ const CURVE = 2.3; // how a stem bends along its length: its tip's way times (ho
    `span` of the change to turn. */
 const LIGHT = { from: 1.5, to: 12, spread: 0.68, lead: 0.2, span: 0.3 };
 
+/* MONO — the meadow in grays. Not the colours' own grays, in which a
+   daisy's eye, the shaded side of its rays and the stem under it are all
+   one gray: every part has a gray of its own (GRAY), the light comes from
+   one side, and what is near is given room among what is behind it.
+
+   `film`: how much of red, green and blue a part's gray is made of. Less
+   red and more blue than the eye's, as on old film: yellow and orange come
+   out darker than white, so a kind is told by how light it is as well. A
+   bloom's heart is then set off from its petals: under light petals no
+   lighter than `heart[0]` of their gray, in darker ones at least
+   `heart[1]` lighter.
+
+   `from`: where the light comes from, in the field's own directions (x to
+   the right of the camera's path, y up, z along the path): above, to the
+   left, and a little behind the camera. It stays where it is as the
+   camera turns: nothing here goes by where the eye is. `fill`: what a
+   face turned away from it has all the same. A petal is taken to arch
+   (`arch`, rad: how far its face has turned outward by its tip), so the
+   petals on the side of the light are lit and those across the bloom are
+   in shade, darker toward their tips; and the side of a bloom away from
+   the light is in the bloom's own shade besides (`lee`: what it keeps; a
+   ball of seeds or a dome, which has no petals to arch, keeps `round`,
+   and darkens across its width; a hair, which has no face to turn, is
+   lit half round whichever way it points).
+   `through`: what a petal seen from behind shows of the light on its
+   face. `throat`: what the petals keep down by the heart; `lap`: how much
+   darker one is where it lies under the next; `under`: what a stem keeps
+   under its own bloom, and `foot`: down among the others.
+
+   The character follows the light, the gray the part: a part in full
+   light is struck with the heaviest character of its set, one in shade
+   with a lighter one, one in the dark of a throat with its point
+   (`dense`: how fast the characters lighten as the light falls: the
+   light, to this power, is how heavily it is struck), each in the part's
+   own gray under that light. So a heart is a heavy character in a dark
+   gray among light ones.
+
+   `soft`: far off, everything draws toward the paper's gray: from so many
+   m to so many, by so much at the most. `least`: nothing is struck nearer
+   the paper's gray than this (on a gray page a part of the paper's own
+   gray would be lost in it: there, what is lighter than the paper is
+   struck lighter than it and what is darker, darker).
+
+   `lane`, `ring`: the room a near stem and a near bloom are given among
+   what stands behind them: so many characters to either side of the stem,
+   and about the bloom's own outline, in which nothing shows that is
+   further off than `behind` m past the stem (a quarter of that past the
+   bloom's own far side). (Where two things meet in one character's
+   cell the screen gives it to the one later in SETS, whichever is nearer:
+   with room about it, a near stem has its cells to itself through a
+   cluster behind it, and a bloom its outline.) They narrow to nothing
+   between `near[0]` and `near[1]` m off.
+
+   `own`: what the pointer has brought up is set apart from the meadow
+   it stands in. Its blooms have a light of their own for as long as they
+   stand: they are spared so much of the shade the others are in (1: all
+   of it, lit evenly), and are lighter than their kind by six tenths of
+   that (toward white); its room is so many times as wide; and (the third
+   number: 1 wholly, 0 not at all) it does not draw toward the paper with
+   distance, and has its room however far off.
+
+   PAGE: the paper the band is typed on, as a gray; how faintly the
+   screen strikes its lightest characters there (js/ascii.js, STRIKE: the
+   gray a character is struck in allows for it); and whether it is a gray
+   paper, on which what is light by nature (petals, seeds) is struck
+   lighter than the paper whatever shade it stands in, and what is dark
+   (hearts; and, more quietly, stems, leaves, the soil) darker. By theme.
+   (The light page is out of reach on the site for now, see README: its
+   numbers are kept ready for it, and were checked through a hook.) */
+const MONO = {
+  film: [0.2, 0.52, 0.28], heart: [0.5, 0.32],
+  from: [-0.52, 0.76, -0.4], fill: 0.42, arch: 1.1, lee: 0.8, round: 0.6, through: 0.6, throat: 0.6, lap: 0.5, under: 0.42, foot: 0.62,
+  dense: 0.75,
+  soft: [4, 9.5, 0.6], least: 0.1,
+  lane: 1, ring: 1, behind: 0.12, near: [5.5, 8.5],
+  own: [0.7, 1.7, 1],
+};
+const PAGE = { dark: [0.07, 0.5, 0], light: [0.608, 0.82, 1] };
+
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const ease = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const smooth = (a, b, x) => ease((x - a) / (b - a));
@@ -425,6 +505,23 @@ const floats = (list) => `float[${list.length}](${list.map(float).join(", ")})`;
 const vec3 = (c) => `vec3(${c.map(float).join(", ")})`;
 const vec3s = (list) => `vec3[${list.length}](${list.map(vec3).join(", ")})`;
 const table = (key) => floats(SPECIES.map((s) => s[key]));
+
+/* GRAY — each part's own gray in Mono (0 black, 1 white): its colour's,
+   as MONO's film takes it; a heart's, set off from its petals'. */
+const gray = (c) => c[0] * MONO.film[0] + c[1] * MONO.film[1] + c[2] * MONO.film[2];
+const setOff = (heart, petal) => (petal > 0.7 ? Math.min(heart, MONO.heart[0] * petal) : Math.min(Math.max(heart, petal + MONO.heart[1]), 0.96));
+const GRAY = {
+  petal: TINT.petal.map(gray),
+  other: TINT.other.map(gray),
+  heart: TINT.heart.map((c, k) => setOff(gray(c), gray(TINT.petal[k]))),
+  stem: gray(TINT.stem[0]),
+  leaf: gray(TINT.leaf[0]),
+  frond: gray(TINT.frond),
+  fresh: gray(TINT.fresh),
+  ground: TINT.ground.map(gray),
+  mist: TINT.mist.map(gray),
+  speck: gray(TINT.speck),
+};
 
 /* What every shader of the field has. */
 const SHARED = `
@@ -448,11 +545,35 @@ uniform vec4 uScreen;    // the picture: its width and height (texels), the foca
 uniform vec4 uSight;     // m from the eye: nothing shows nearer than x, all of it past y; it thins from z to nothing at w
 uniform float uTyped;    // 1: drawn as a picture in parts, for the screen to type; 0: to be looked at
 uniform float uLit;      // the palette: 0 grays, 1 colours
+// Mono (see MONO):
+uniform vec4 uPage;      // the page: its paper as a gray, how faintly its lightest characters are struck, whether it is a gray page
+uniform vec4 uKey;       // the light: where it comes from, and what a face turned from it has all the same
+uniform vec4 uForm;      // a bloom under it: a petal's arch, what shows through a petal, what its throat keeps, how much darker where it laps under the next
+uniform vec2 uLee;       // and what the side of it away from the light keeps: of petals, of a ball or a dome
+uniform vec4 uTone;      // how fast the characters lighten as the light falls; what a stem keeps under its bloom, and at its foot; how far what the pointer brought up has a light of its own
+uniform vec4 uSoft;      // far off a thing draws toward the paper: from, to (m), by how much; and the least a thing differs from the paper
+uniform vec4 uRoom;      // the room a near thing is given: about a stem, about a bloom (characters); how far behind it (m); how many times as wide about what the pointer brought up
+uniform vec2 uNear;      // it narrows to nothing from so far off to so far (m)
+uniform float uKeep;     // how far what the pointer brought up is spared its distance
 
 float hash1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 float seen(float depth) { return smoothstep(uSight.x, uSight.y, depth) * (1.0 - smoothstep(uSight.z, uSight.w, depth)); }
 // How late a change of palette reaches a thing this far from the eye (see LIGHT).
 float lateAt(float depth) { return ${float(LIGHT.spread)} * (1.0 - smoothstep(${float(LIGHT.from)}, ${float(LIGHT.to)}, depth)); }
+// How far the change from Mono to Color has come for a thing that late (0 grays, 1 colours).
+float litAt(float late) { return smoothstep(0.0, 1.0, clamp((uLit - clamp(late, 0.0, 1.0) * ${float(1 - LIGHT.span)}) / ${float(LIGHT.span)}, 0.0, 1.0)); }
+// Mono: how far toward the paper a thing this far off has drawn (\`own\`: 1 for what the pointer brought up, which has not).
+float farAt(float depth, float own) { return (1.0 - own * uKeep) * uSoft.z * smoothstep(uSoft.x, uSoft.y, depth); }
+// Mono: the light on a face (0-1) whose own direction is n; \`through\`: what shows of the light on its other side.
+float lightOn(vec3 n, float through) {
+  float direct = dot(n, uKey.xyz);
+  return uKey.w + (1.0 - uKey.w) * min(max(direct, 0.0) + through * max(-direct, 0.0), 1.0);
+}
+// Mono: how heavily a part in that light is struck.
+float dense(float light) { return pow(clamp(light, 0.0, 1.0), uTone.x); }
+// Mono: what a spot of a ball or a dome keeps of its light: p, where it is from the thing's middle (in radii), and
+// the way the thing faces. It darkens across the thing, from the side of the light to the side away from it.
+float leeOf(vec3 p, vec3 axis) { return mix(uLee.y, 1.0, smoothstep(-0.3, 0.45, dot(p - axis * dot(p, axis), uKey.xyz))); }
 `;
 
 /* Fragments: what a part is struck with. */
@@ -465,13 +586,51 @@ const vec3 MIST_DEEP = ${vec3(TINT.mist[1])};
 // What is there: struck in \`colour\`, as heavily as \`light\` (0-1), from the set of characters \`set\`; \`late\`: how
 // late a change of palette reaches it. Too faint to be struck, it is not there at all. (Typed: the colour, and in
 // alpha the set and the light, eight steps of it. Looked at: the colour, as strongly as its light.)
+//
+// The fragment shaders are built twice (see sets, in mount). Color's programs have none of what is between
+// #ifdef MONO and #endif: they are what they were before Mono had a light of its own, and are built as fast.
+// (Left to draw Mono, they draw it in the colours' own grays.) Mono's programs have all of it. A part is struck
+// through STRIKE, whose last word, what it is in Mono, Color's programs never read.
+#ifndef MONO
 void strike(vec3 colour, float light, float set, float late) {
   float level = floor(clamp(light, 0.0, 1.0) * 7.0 + 0.5);
   if (level < 1.0) discard;
-  float lit = smoothstep(0.0, 1.0, clamp((uLit - clamp(late, 0.0, 1.0) * ${float(1 - LIGHT.span)}) / ${float(LIGHT.span)}, 0.0, 1.0));
-  colour = mix(vec3(dot(colour, LUMA)), colour, lit);
+  colour = mix(vec3(dot(colour, LUMA)), colour, litAt(late));
   fragColor = uTyped > 0.5 ? vec4(colour, (set * 8.0 + level) / 255.0) : vec4(colour, level / 7.0);
 }
+#define STRIKE(colour, light, set, late, mono) strike(colour, light, set, late)
+#else
+// In Mono (see MONO) a part is struck in a gray instead, \`mono\`: its own gray under the light it stands in (0 black,
+// 1 white), how heavily it is struck there, how far toward the paper it has drawn (farAt), and what it is by
+// nature: light (a petal, a seed, a speck of light: 1), dark (a heart: 0), or dark and to be kept quiet (a stem,
+// a leaf, the soil, the mist: 0.5).
+#define STRIKE(colour, light, set, late, mono) strike(colour, light, set, late, mono)
+void strike(vec3 colour, float light, float set, float late, vec4 mono) {
+  float level = floor(clamp(light, 0.0, 1.0) * 7.0 + 0.5);
+  float lit = litAt(late);
+  if (lit < 1.0) {
+    float weight = clamp(mono.y, 0.0, 1.0);
+    float own = floor(weight * 7.0 + 0.5);
+    float tone = clamp(mono.x, 0.0, 1.0);
+    // On a gray page (PAGE) a white petal in shade would be the paper's own gray, or darker: there, what is
+    // light by nature is struck lighter than the paper whatever shade it stands in, and the rest darker (what is
+    // to be kept quiet, not as dark as it is: on such a paper the dark has more room than the light).
+    bool lighter = uPage.z > 0.5 ? mono.w > 0.75 : tone >= uPage.x;
+    if (uPage.z > 0.5) tone = lighter ? mix(uPage.x, 1.0, clamp((tone - 0.1) / 0.85, 0.0, 1.0)) : mono.w > 0.25 ? mix(uPage.x, min(tone, uPage.x), 0.62) : tone;
+    // Drawn toward the paper's gray by its distance, and kept from being lost in it.
+    tone = mix(tone, uPage.x, mono.z);
+    float least = uSoft.w * (1.0 - 0.6 * mono.z);
+    tone = lighter ? max(tone, uPage.x + least) : min(tone, uPage.x - least);
+    // (The screen strikes a lighter character fainter: the gray handed over allows for that.)
+    float struck = mix(uPage.y, 1.0, min(own * ${float(1.1 / 7)}, 1.0));
+    vec3 ink = vec3(clamp(uPage.x + (tone - uPage.x) / struck, 0.0, 1.0));
+    level = lit <= 0.0 ? own : floor(mix(weight, clamp(light, 0.0, 1.0), lit) * 7.0 + 0.5);
+    colour = mix(ink, colour, lit);
+  }
+  if (level < 1.0) discard;
+  fragColor = uTyped > 0.5 ? vec4(colour, (set * 8.0 + level) / 255.0) : vec4(colour, level / 7.0);
+}
+#endif
 
 // A thing far off takes the colour of the mist it stands in.
 vec3 hazed(vec3 colour, float depth) {
@@ -508,6 +667,9 @@ struct Plant {
 };
 
 float eased(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+
+// Whether the pointer brought this one up (see sprout: such a one rises by itself, and shows however far off).
+float brought() { return aBend.z <= 0.0 && abs(aBend.w - 0.02) < 0.0005 ? 1.0 : 0.0; }
 
 // How the gusts lean a flower rooted at r, its stem \`tall\` m, as it was \`lag\` s ago (see GUST).
 vec2 gusts(vec2 r, float tall, float lag) {
@@ -586,6 +748,7 @@ out vec2 vRuns;        // the way it runs on the picture
 out vec2 vOn;          // where on it: along (0-1), across (-1 to 1)
 flat out vec4 vStrand; // its form (0 a stem, 1 a leaf, 2 a blade, 3 a frond), how strongly it shows, its distance, its own random number
 flat out vec2 vThin;   // how much of the width drawn is its own (a strand thinner than a texel is drawn a texel wide, fainter); how fresh it is
+flat out vec2 vUnder;  // Mono: how much of a stem's length, at its top, lies under its own bloom; whether the pointer brought it up
 
 void main() {
   int species = int(aKind.x + 0.5);
@@ -644,6 +807,7 @@ void main() {
   vRuns = (ahead.xy / max(ahead.w, 1e-4) - centre.xy / max(centre.w, 1e-4)) * uScreen.xy;
   vOn = vec2(s, side);
   vStrand = vec4(form, p.seen, p.depth, chance);
+  vUnder = vec2(which == 0 ? clamp(1.5 * p.size / max(p.stem, 0.03), 0.06, 0.6) : 0.0, brought());
 }`;
 
 const STRAND_FRAGMENT = `#version 300 es
@@ -653,6 +817,9 @@ in vec2 vRuns;
 in vec2 vOn;
 flat in vec4 vStrand;
 flat in vec2 vThin;
+#ifdef MONO
+flat in vec2 vUnder;
+#endif
 
 const vec3 STEM = ${vec3(TINT.stem[0])};
 const vec3 STEM_SHADE = ${vec3(TINT.stem[1])};
@@ -670,10 +837,19 @@ void main() {
   float set;
   vec3 colour;
   float light;
+#ifdef MONO
+  vec2 mono;                                  // its gray under the light it stands in, and how heavily it is struck
+#endif
   if (form < 0.5) {
     set = steep < 0.42 ? SET_STEM_V : steep > 2.4 ? SET_STEM_F : slant > 0.0 ? SET_STEM_R : SET_STEM_L;
     colour = mix(STEM_SHADE, STEM, 0.35 + 0.65 * smoothstep(0.05, 0.75, vOn.x) * (0.75 + 0.25 * vOn.y));
     light = 0.9 * mix(0.3, 1.0, vThin.x) * (1.0 - 0.7 * smoothstep(2.5, 7.0, vStrand.z));
+#ifdef MONO
+    // A stem is darker down among the others, and darkest where its own bloom stands over it; it keeps its
+    // stroke all the way, so that it can be followed.
+    float lit = mix(uTone.z, 1.0, smoothstep(0.05, 0.75, vOn.x)) * mix(1.0, uTone.y, smoothstep(1.0 - vUnder.x, 1.0 - 0.4 * vUnder.x, vOn.x));
+    mono = vec2(${float(GRAY.stem * 0.72)} * lit, max(dense(lit), 0.62) * mix(0.3, 1.0, vThin.x) * (1.0 - 0.7 * smoothstep(3.4, 7.0, vStrand.z)));
+#endif
   } else {
     // A frond is cut along its edges.
     if (form > 2.5 && abs(vOn.y) > 0.45 + 0.55 * step(0.5, fract(vOn.x * 7.0))) discard;
@@ -681,17 +857,25 @@ void main() {
     colour = mix(LEAF_SHADE, LEAF, clamp(0.35 + 0.65 * vOn.x + 0.25 * vOn.y, 0.0, 1.0));
     if (form > 3.5 || (form > 2.5 && vStrand.w > 0.72)) colour = mix(colour, FROND, 0.8);
     light = (form > 1.5 && form < 2.5 ? 0.5 : 0.6) * mix(0.3, 1.0, vThin.x) * (0.75 + 0.25 * vStrand.w) * (1.0 - 0.6 * smoothstep(2.5, 7.0, vStrand.z));
+#ifdef MONO
+    // (A leaf is lighter toward its tip, out of the others' shade.)
+    float lit = clamp(0.5 + 0.5 * vOn.x + 0.15 * vOn.y, 0.0, 1.0);
+    mono = vec2((form > 3.5 || (form > 2.5 && vStrand.w > 0.72) ? ${float(GRAY.frond)} : ${float(GRAY.leaf)}) * lit, light);
+#endif
   }
   // What is coming up is the light green of new growth, and struck a little harder.
   colour = mix(colour, FRESH, 0.7 * vThin.y);
   light = min(light * (1.0 + 0.4 * vThin.y), 1.0);
-  strike(hazed(colour, vStrand.z), light * vStrand.y, set, lateAt(vStrand.z) + (form < 0.5 ? 0.04 : 0.1));
+#ifdef MONO
+  mono = vec2(mix(mono.x, ${float(GRAY.fresh)}, 0.7 * vThin.y), min(mono.y * (1.0 + 0.4 * vThin.y), 1.0));
+#endif
+  STRIKE(hazed(colour, vStrand.z), light * vStrand.y, set, lateAt(vStrand.z) + (form < 0.5 ? 0.04 : 0.1), vec4(mono.x, mono.y * vStrand.y, farAt(vStrand.z, vUnder.y), 0.5));
 }`;
 
 /* A bloom: a square that faces the eye and holds the whole of it, in
    which each fragment finds what the eye's ray through it meets: the
    bloom's own shape, standing where and facing as it does (see HEAD). */
-const HEAD_VERTEX = `#version 300 es
+const headVertex = (room) => `#version 300 es
 ${SHARED}
 ${PLANT}
 const float KIND[${SPECIES.length}] = ${table("kind")};
@@ -705,6 +889,7 @@ flat out vec3 vOver;
 flat out vec4 vHead;   // a petal's length now (m), how far it has opened, its own random number, its species
 flat out vec4 vShow;   // how strongly it shows, its distance (m), how late its colour comes, its radius on the picture (texels)
 flat out vec4 vAt;     // on the picture (texels): where it sits on its stem, and its middle
+flat out vec2 vOwn;    // Mono: whether the pointer brought it up; the room about it (m)
 
 void main() {
   Plant p = plant();
@@ -718,9 +903,16 @@ void main() {
   if (clip.w < ${float(NEAR)}) return;
   float texel = clip.w / uScreen.z;
   float half_ = max(size * 1.06, 1.5 * texel);
-  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vOwn = vec2(brought(), 0.0);
+${room ? `  // (Its room: none about a bloom that is a mark or two, or far off, or once its colour has come.)
+  float ring = uRoom.y * mix(1.0, uRoom.w, vOwn.x) * uScreen.w * texel * max(vOwn.x * uKeep, 1.0 - smoothstep(uNear.x, uNear.y, p.depth))
+    * smoothstep(0.8, 1.6, size / texel / uScreen.w) * (1.0 - litAt(lateAt(p.depth) - ${float(LIGHT.lead)}));
+  if (ring <= 0.0) return;
+  half_ += ring;
+  vOwn.y = ring;
+` : ""}  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vWorld = middle + (uRight * corner.x + uUp * corner.y) * half_;
-  gl_Position = uViewProj * vec4(vWorld, 1.0);
+  gl_Position = uViewProj * vec4(vWorld${room ? " + normalize(middle - uEye) * (1.1 * size + 0.25 * uRoom.z)" : ""}, 1.0);
   vec4 apex = uViewProj * vec4(p.tip, 1.0);
   vAt = vec4((apex.xy / apex.w * 0.5 + 0.5) * uScreen.xy, (clip.xy / clip.w * 0.5 + 0.5) * uScreen.xy);
   vApex = p.tip;
@@ -733,6 +925,7 @@ void main() {
   vHead = vec4(size, p.open, aKind.y, aKind.x);
   vShow = vec4(p.seen * (1.0 - 0.45 * smoothstep(5.0, 11.0, p.depth)), clip.w, lateAt(p.depth) - ${float(LIGHT.lead)}, size / texel);
 }`;
+const HEAD_VERTEX = headVertex(false);
 
 /* HEAD — the blooms' shapes. A bloom of petals is a cone about its axis,
    opened as far as its species cups (a daisy's nearly flat, a cosmos's a
@@ -742,9 +935,7 @@ void main() {
    a petal is seen, from outside or from inside. The petals are cut out of
    the cone by counting round it. In the middle sits the heart, a small
    ball. A clock is a ball of seeds, seen through; a button a dome. */
-const HEAD_FRAGMENT = `#version 300 es
-${SHARED}
-${STRIKE}
+const HEAD_SHAPES = `
 in vec3 vWorld;
 flat in vec3 vApex;
 flat in vec3 vAxis;
@@ -753,6 +944,7 @@ flat in vec3 vOver;
 flat in vec4 vHead;
 flat in vec4 vShow;
 flat in vec4 vAt;
+flat in vec2 vOwn;
 
 const float KIND[${SPECIES.length}] = ${table("kind")};
 const float COUNT[${SPECIES.length}] = ${table("count")};
@@ -777,6 +969,10 @@ const vec3 OTHER[${HEADED}] = ${vec3s(TINT.other)};
 const vec3 OTHER_SHADE[${HEADED}] = ${vec3s(TINT.otherShade)};
 const vec3 STEM = ${vec3(TINT.stem[0])};
 const vec3 MOON = normalize(vec3(0.25, 0.9, -0.36)); // where the light comes from: above, and a little behind the camera
+// Mono: the petals' own gray, that of the kind's other colour, and the heart's (see GRAY).
+const float GRAY_PETAL[${HEADED}] = ${floats(GRAY.petal)};
+const float GRAY_OTHER[${HEADED}] = ${floats(GRAY.other)};
+const float GRAY_HEART[${HEADED}] = ${floats(GRAY.heart)};
 
 float noise3(vec3 p) {
   vec3 i = floor(p), f = fract(p);
@@ -824,12 +1020,14 @@ vec2 cone(vec3 o, vec3 d, float cb) {
   return t1 < t2 ? vec2(t1, t2) : vec2(t2, t1);
 }
 
-// Whether a spot of the cone (s from its point, phi round it) is in a petal; \`shade\`: how the petal is lit there by its own shape.
-bool petal(int species, float s, float phi, float len, float seed, float sb, float texel, out float shade, out float seam) {
+// Whether a spot of the cone (s from its point, phi round it) is in a petal; \`shade\`: how the petal is lit there by its own shape;
+// \`on\`: where on the petal it is: how far along it (0 at its root, 1 at its tip), and how far across (-1 to 1, from one edge to the other).
+bool petal(int species, float s, float phi, float len, float seed, float sb, float texel, out float shade, out float seam, out vec2 on) {
   float n = COUNT[species];
   float turn = phi / TAU * n + seed * 7.0;
   float own = len * (LONG[species] + (1.0 - LONG[species]) * hash1(floor(turn) * 1.7 + seed * 31.0));
   float u = s / own;
+  on = vec2(u, 0.0);
   if (u >= 1.0) return false;
   float off = abs(fract(turn) - 0.5);
   float across = off * TAU / n * s * max(sb, 0.25);
@@ -840,12 +1038,29 @@ bool petal(int species, float s, float phi, float len, float seed, float sb, flo
     : 2.6 * sqrt(u) * (1.0 - u));
   half_ = max(half_, 0.62 * texel);
   if (across > half_) return false;
+  on.y = sign(fract(turn) - 0.5) * across / half_;
   // Darker where it meets the next petal, and down in the throat; a broad one ribbed along its length.
   // Darker down in the throat, and toward its edge. Two broad petals meet in a seam (about a character wide, so that it is typed).
   float arc = TAU / n * s * max(sb, 0.25);              // from one petal's middle to the next, here
   seam = form < 0.5 ? smoothstep(0.5 - min(0.36 * uScreen.w * texel / max(arc, 1e-5), 0.3), 0.5, off) * smoothstep(0.12, 0.3, u) : 0.0;
   shade = (1.0 - (form < 0.5 ? 0.0 : 0.25 * smoothstep(0.6, 1.0, across / half_))) * mix(0.6, 1.0, smoothstep(0.06, 0.45, u)) * (1.0 - FADE[species] * u);
   return true;
+}
+
+// The same, less exactly, for the room about a bloom (see MONO): whether the spot is in a petal or within \`room\` (m) of one.
+bool nearPetal(int species, float s, float phi, float len, float seed, float sb, float texel, float room) {
+  float n = COUNT[species];
+  float turn = phi / TAU * n + seed * 7.0;
+  float own = len * (LONG[species] + (1.0 - LONG[species]) * hash1(floor(turn) * 1.7 + seed * 31.0));
+  if (s >= own + room) return false;
+  float u = min(s / own, 1.0);
+  float across = abs(fract(turn) - 0.5) * TAU / n * s * max(sb, 0.25);
+  float form = FORM[species];
+  float half_ = WIDE[species] * own * (form < 0.5 ? smoothstep(0.0, 0.42, u) * sqrt(1.0 - pow(u, 4.0))
+    : form < 1.5 ? smoothstep(0.0, 0.12, u) * sqrt(1.0 - pow(u, 6.0))
+    : form < 2.5 ? 1.0 - 0.5 * u
+    : 2.6 * sqrt(u) * (1.0 - u));
+  return across <= max(half_, 0.62 * texel) + room;
 }
 
 // The set of a ray's characters, by the way the ray runs on the picture.
@@ -863,8 +1078,24 @@ float starSet(vec2 runs) {
   if (steep > 2.4) return runs.x > 0.0 ? SET_STAR_R : SET_STAR_L;
   return runs.x * runs.y > 0.0 ? SET_RAY_R : SET_RAY_L;
 }
+`;
 
-void main() {
+const HEAD_FRAGMENT = `#version 300 es
+${SHARED}
+${STRIKE}
+${HEAD_SHAPES}
+// What the bloom is, where this fragment looks at it: worked out here (part), struck in one place (main). (Struck
+// where each kind's part is worked out, the shader held six copies of strike, and took half as long again to build.)
+vec3 partColour;
+float partLight, partSet;
+#ifdef MONO
+vec4 partMono;
+#define PART(colour, light, set, mono) { partColour = colour; partLight = light; partSet = set; partMono = mono; return; }
+#else
+#define PART(colour, light, set, mono) { partColour = colour; partLight = light; partSet = set; return; }
+#endif
+
+void part() {
   int species = int(vHead.w + 0.5);
   float len = vHead.x, open = vHead.y, seed = vHead.z;
   float kind = KIND[species];
@@ -876,13 +1107,21 @@ void main() {
   vec3 lit = other ? OTHER[species] : PETAL[species];
   vec3 dim = other ? OTHER_SHADE[species] : SHADE[species];
   float late = vShow.z;
+#ifdef MONO
+  // (See MONO.) The petals' own gray (lighter, for one the pointer brought up), and how far toward the paper the
+  // bloom has drawn.
+  float glows = uTone.w * vOwn.x;            // (what the pointer brought up has a light of its own)
+  float pale = mix(other ? GRAY_OTHER[species] : GRAY_PETAL[species], 1.0, 0.6 * glows);
+  float away = farAt(vShow.y, vOwn.x);
+#endif
 
   // Far off, a bloom is a mark or two in its colour.
   if (cells < 0.8) {
     vec2 off = gl_FragCoord.xy - vAt.zw;
     float r = max(vShow.w, 1.25);
     if (dot(off, off) > r * r) discard;
-    strike(hazed(mix(lit, CORE[species], kind > 1.5 ? 0.0 : 0.18), vShow.y), (0.42 + 0.5 * smoothstep(0.25, 0.8, cells)) * vShow.x, MARK[species], late);
+    float mark = (0.42 + 0.5 * smoothstep(0.25, 0.8, cells)) * vShow.x;
+    PART(hazed(mix(lit, CORE[species], kind > 1.5 ? 0.0 : 0.18), vShow.y), mark, MARK[species], vec4(pale * mix(0.7, 1.0, mix(lightOn(vAxis, 0.0), 1.0, glows)), mark, away, 1.0))
     return;
   }
 
@@ -896,15 +1135,23 @@ void main() {
     float glow = max(dot(n, MOON), 0.0);
     float crown = smoothstep(0.35, 0.95, dot(n, vAxis));
     float light = 0.32 + 0.68 * glow;
+#ifdef MONO
+    // (The light on it, less on its half away from the light, and how heavily it is struck.)
+    float shine = mix(lightOn(n, 0.0) * leeOf((o - c + d * t.x) / len, vAxis), 1.0, glows);
+    float heavy = dense(shine);
+#endif
     if (GRAIN[species] > 0.5) {
       vec3 on = (o - c + d * t.x) / len;
       float floret = noise3(on * (7.0 + 5.0 * clamp(cells / 5.0, 0.0, 1.0)) + seed * 11.0);
       if (floret < 0.47) discard;
       // (Struck no harder than the third of its characters: a plate of : and %, where a button is o 0 @.)
       light = min((0.42 + 0.3 * glow) * (0.62 + 0.38 * smoothstep(0.47, 0.72, floret)) * (0.5 + 0.5 * open), 0.74);
+#ifdef MONO
+      heavy = min(heavy * (0.62 + 0.38 * smoothstep(0.47, 0.72, floret)) * (0.5 + 0.5 * open), 0.74);
+#endif
       crown *= 0.3;
     }
-    strike(hazed(mix(mix(dim, lit, glow), CORE[species], 0.55 * crown), vShow.y), light * vShow.x, CORE_SET[species], late);
+    PART(hazed(mix(mix(dim, lit, glow), CORE[species], 0.55 * crown), vShow.y), light * vShow.x, CORE_SET[species], vec4(mix(pale, GRAY_HEART[species], 0.55 * crown) * shine, heavy * vShow.x, away, 1.0))
     return;
   }
 
@@ -919,7 +1166,7 @@ void main() {
     if (t.x <= 0.0) discard;
     vec2 core = ball(o - c, d, len * HEART[species]);
     if (core.x > 0.0) {
-      strike(hazed(CORE[species], vShow.y), 0.6 * vShow.x, CORE_SET[species], late);
+      PART(hazed(CORE[species], vShow.y), 0.6 * vShow.x, CORE_SET[species], vec4(GRAY_HEART[species] * 0.7, 0.2 * vShow.x, away, 0.0))
       return;
     }
     vec3 p1 = (o - c + d * t.x) / len, p2 = (o - c + d * t.y) / len;
@@ -928,7 +1175,11 @@ void main() {
     float tufts = smoothstep(0.5 + thin_, 0.78 + thin_, noise3(p1 * grain + seed * 9.0)) + 0.55 * smoothstep(0.52 + thin_, 0.8 + thin_, noise3(p2 * grain + seed * 9.0 + 3.0));
     float through = (t.y - t.x) / (2.0 * len);          // 1 through its middle, 0 at its rim
     float light = clamp((plume ? 0.4 : 0.36) + 0.2 * (1.0 - through) + 0.7 * tufts, 0.0, 1.0) * (0.45 + 0.55 * open);
-    strike(hazed(mix(dim, lit, clamp(tufts + 0.25, 0.0, 1.0)), vShow.y), light * vShow.x, MARK[species], late);
+#ifdef MONO
+    // (The light goes a little way round a ball of down; its half away from the light is in its own shade.)
+    float shine = mix((uKey.w + (1.0 - uKey.w) * clamp((dot(n1, uKey.xyz) + 0.25) / 1.25, 0.0, 1.0)) * leeOf(p1, vAxis), 1.0, glows);
+#endif
+    PART(hazed(mix(dim, lit, clamp(tufts + 0.25, 0.0, 1.0)), vShow.y), light * vShow.x, MARK[species], vec4(pale * mix(0.75, 1.0, clamp(tufts + 0.25, 0.0, 1.0)) * shine, light * mix(0.4, 1.0, dense(shine)) * vShow.x, away, 1.0))
     return;
   }
 
@@ -941,13 +1192,14 @@ void main() {
   vec2 th = ball(o - vAxis * heart * 0.55, d, max(heart, 0.9 * texel));
   float found = -1.0, shade = 1.0, seam = 0.0;
   vec3 q = vec3(0.0);
+  vec2 on = vec2(0.0);
   for (int i = 0; i < 2; i++) {
     float t = i == 0 ? ts.x : ts.y;
     if (t <= 0.0) continue;
     vec3 at = o + d * t;
     if (dot(at, vAxis) * cb <= 0.0) continue;       // (the cone's other half)
     float s = length(at);
-    if (petal(species, s, atan(dot(at, vOver), dot(at, vAcross)), reach, seed, sb, texel, shade, seam)) {
+    if (petal(species, s, atan(dot(at, vOver), dot(at, vAcross)), reach, seed, sb, texel, shade, seam, on)) {
       found = t;
       q = at;
       break;
@@ -956,7 +1208,13 @@ void main() {
   if (th.x > 0.0 && open > 0.3 && (found < 0.0 || th.x < found)) {
     vec3 n = normalize(o - vAxis * heart * 0.55 + d * th.x);
     float glow = 0.55 + 0.45 * max(dot(n, MOON), 0.0);
-    strike(hazed(mix(DEEP[species], CORE[species], glow), vShow.y), (0.62 + 0.38 * glow) * vShow.x, CORE_SET[species], late);
+#ifdef MONO
+    // (A heart darker than its petals is in its bloom's own shade when the bloom is turned from the light, so that
+    // it stays darker than petals that are in shade themselves; and a heart keeps a heavy character on its dark
+    // side too: it is small.)
+    float shine = lightOn(n, 0.0) * (GRAY_HEART[species] < pale ? mix(0.55, 1.0, smoothstep(0.2, 0.75, dot(vAxis, uKey.xyz))) : 1.0);
+#endif
+    PART(hazed(mix(DEEP[species], CORE[species], glow), vShow.y), (0.62 + 0.38 * glow) * vShow.x, CORE_SET[species], vec4(GRAY_HEART[species] * shine, mix(0.66, 1.0, dense(shine)) * vShow.x, away, 0.0))
     return;
   }
   if (found < 0.0) discard;
@@ -974,8 +1232,104 @@ void main() {
   float set = form < 0.5 ? (seam > 0.5 ? raySet(runs) : SET_BROAD) : form > 2.5 ? starSet(runs) : raySet(runs);
   if (PETAL_SET[species] > 0.5) set = PETAL_SET[species];   // (a kind with characters of its own)
   if (seam > 0.5) { colour = mix(dim, lit, 0.35); light *= 0.8; }
-  strike(hazed(colour, vShow.y), light * vShow.x, set, late);
+#ifdef MONO
+  // The petal's face turns outward along its length (see MONO, arch), from the cone's wall at its root: the light
+  // on that face, or what of it shows through from behind; less down in the throat, and where the petal lies
+  // under the next (along one of its edges near the heart; where two broad ones meet).
+  float turned = spread - 0.5 * PI + uForm.x * on.x;
+  vec3 face = normalize(vAxis * cos(turned) + radial * sin(turned));
+  float shine = lightOn(inside ? face : -face, uForm.y) * mix(uLee.x, 1.0, smoothstep(-0.5, 0.0, dot(radial, uKey.xyz)));
+  // (A hair has no face to turn from the light: it is lit half round whichever way it points.)
+  if (form > 1.5 && form < 2.5) shine = mix(shine, 1.0, uForm.y * 0.6);
+  shine = mix(shine, 1.0, glows) * mix(uForm.z, 1.0, smoothstep(0.05, 0.42, on.x));
+  float under = uForm.w * smoothstep(0.45, 1.0, on.y) * (1.0 - smoothstep(0.3, 0.8, on.x));
+  float own = pale * (1.0 - FADE[species] * on.x);
+  if (open < 0.5 && !inside) own = mix(${float(GRAY.stem)}, own, smoothstep(0.0, 0.5, open) * 0.7 + 0.3);
+  // (Where two broad petals meet, the stroke between them is kept, in a deep gray.)
+  vec2 mono = seam > 0.5 ? vec2(own * shine * (1.0 - uForm.w), dense(shine)) : vec2(own * shine * (1.0 - under), dense(shine * (1.0 - under)));
+#endif
+  PART(hazed(colour, vShow.y), light * vShow.x, set, vec4(mono.x, mono.y * BRIGHT[species] * vShow.x, away, 1.0))
+}
+
+void main() {
+  part();
+  STRIKE(partColour, partLight, partSet, vShow.z, partMono);
 }`;
+
+/* The room about a near bloom (see MONO): its own outline, and so far
+   about it, a little way behind it. Nothing is drawn in it, and nothing
+   further off shows there. */
+const ROOM_FRAGMENT = `#version 300 es
+${SHARED}
+out vec4 fragColor;
+${HEAD_SHAPES}
+void main() {
+  int species = int(vHead.w + 0.5);
+  float len = vHead.x, open = vHead.y, seed = vHead.z;
+  float kind = KIND[species];
+  vec3 o = uEye - vApex;
+  vec3 d = normalize(vWorld - uEye);
+  float texel = vShow.y / uScreen.z;
+  float room = vOwn.y;
+  bool there = false;
+  vec3 n;
+  if (kind > 1.5) there = pressed(o - vAxis * len * 0.3 * FLAT[species], d, len + room, FLAT[species], n).x > 0.0;
+  else if (kind > 0.5) there = pressed(o - vAxis * len * 0.92 * FLAT[species], d, len + room, FLAT[species], n).x > 0.0;
+  else {
+    float spread = mix(0.3, CUP[species], open * open * (3.0 - 2.0 * open));
+    float cb = cos(spread), sb = sin(spread);
+    float reach = len * (0.52 + 0.48 * open);
+    float heart = HEART[species] * len * (0.6 + 0.4 * open);
+    there = open > 0.3 && ball(o - vAxis * heart * 0.55, d, max(heart, 0.9 * texel) + room).x > 0.0;
+    vec2 ts = cone(o, d, cb);
+    for (int i = 0; i < 2; i++) {
+      float t = i == 0 ? ts.x : ts.y;
+      if (there || t <= 0.0) continue;
+      vec3 at = o + d * t;
+      if (dot(at, vAxis) * cb <= 0.0) continue;
+      // (As wide on the picture however the petal lies to the eye: so much wider along it, the more it is seen edge on.)
+      vec3 radial = normalize(at - vAxis * dot(at, vAxis) + vAxis * 1e-5);
+      float edgeOn = max(abs(dot(normalize(radial * cb - vAxis * sb), d)), 0.3);
+      there = nearPetal(species, length(at), atan(dot(at, vOver), dot(at, vAcross)), reach, seed, sb, texel, room / edgeOn);
+    }
+  }
+  if (!there) discard;
+  fragColor = vec4(0.0);
+}`;
+
+/* And about a near stem: its own ribbon, so many characters wider to
+   either side, a little way behind it. */
+const LANE_VERTEX = `#version 300 es
+${SHARED}
+${PLANT}
+void main() {
+  int species = int(aKind.x + 0.5);
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (species >= HEADED) return;
+  Plant p = plant();
+  if (p.seen <= 0.0 || p.grown < 0.3) return;
+  // (None far off, or once its colour has come.)
+  float room = uRoom.x * mix(1.0, uRoom.w, brought()) * max(brought() * uKeep, 1.0 - smoothstep(uNear.x, uNear.y, p.depth)) * (1.0 - litAt(lateAt(p.depth) + 0.04));
+  if (room <= 0.0) return;
+  float s = float(gl_VertexID >> 1) / ${SEGMENTS}.0;
+  float side = float(gl_VertexID & 1) * 2.0 - 1.0;
+  vec3 at = stemAt(p.root, p.lean, p.stem, s);
+  vec3 along = normalize(stemAt(p.root, p.lean, p.stem, min(s + 0.05, 1.0)) - stemAt(p.root, p.lean, p.stem, max(s - 0.05, 0.0)) + vec3(0.0, 1e-5, 0.0));
+  vec3 across = normalize(cross(along, uEye - at));
+  vec4 centre = uViewProj * vec4(at, 1.0);
+  float texel = max(centre.w, ${float(NEAR)}) / uScreen.z;
+  // (Under its own bloom it has none: the bloom has its own.)
+  float half_ = (0.0035 + 0.045 * aPlace.w) * (1.0 - 0.45 * s) + room * uScreen.w * texel * (1.0 - smoothstep(0.72, 0.94, s));
+  gl_Position = uViewProj * vec4(at + across * side * half_ + normalize(at - uEye) * uRoom.z, 1.0);
+}`;
+
+const BLANK_FRAGMENT = `#version 300 es
+precision highp float;
+out vec4 fragColor;
+void main() { fragColor = vec4(0.0); }`;
+
+/** A fragment shader as Mono's programs have it (see STRIKE). */
+const inMono = (source) => source.replace("#version 300 es\n", "#version 300 es\n#define MONO 1\n");
 
 /* The ground: points on it, one to a place of a fine lattice (worked out
    from the place's number alone), fewer further off; and among them, now
@@ -1033,11 +1387,13 @@ void main() {
   float own = fract(vSpeck.z);
   if (vSpeck.w > 0.5) {
     float blink = 0.5 + 0.5 * sin(uTime * (0.7 + own) + own * 40.0);
-    strike(SPECK, (0.35 + 0.65 * blink) * vSpeck.x * uAmplitude, SET_SPECK, 0.0);
+    float spark = (0.35 + 0.65 * blink) * vSpeck.x * uAmplitude;
+    STRIKE(SPECK, spark, SET_SPECK, 0.0, vec4(${float(GRAY.speck)}, spark, 0.0, 1.0));
     return;
   }
   // (The ground shows before anything has grown on it: the intro's line is made of it.)
-  strike(hazed(mix(GROUND_DARK, GROUND, own), vSpeck.y), (0.26 + 0.34 * own) * vSpeck.x, SET_GROUND, lateAt(vSpeck.y) + 0.14);
+  float soil = (0.26 + 0.34 * own) * vSpeck.x;
+  STRIKE(hazed(mix(GROUND_DARK, GROUND, own), vSpeck.y), soil, SET_GROUND, lateAt(vSpeck.y) + 0.14, vec4(mix(${float(GRAY.ground[1] * 0.9)}, ${float(GRAY.ground[0] * 0.9)}, own), soil, farAt(vSpeck.y, 0.0), 0.5));
 }`;
 
 /* The mist: the glow the photograph has in its hollow, here at the far
@@ -1058,7 +1414,7 @@ void main() {
   float band = exp(-(rise - 0.01) * (rise - 0.01) / (tall * tall));
   float drift = 0.62 + 0.38 * sin(bearing * 9.0 + uTime * 0.11) * sin(rise * 55.0 - uTime * 0.07 + bearing * 3.0);
   float light = band * (0.2 + 0.62 * glow) * drift * uAmplitude;
-  strike(mix(MIST_DEEP, MIST, glow), light, SET_MIST, 0.0);
+  STRIKE(mix(MIST_DEEP, MIST, glow), light, SET_MIST, 0.0, vec4(mix(${float(GRAY.mist[1])}, ${float(GRAY.mist[0])}, glow), light, 0.5 * uSoft.z, 0.5));
 }`;
 
 /* Numbers for a place: the same every time for the same place. */
@@ -1113,9 +1469,10 @@ function viewProjection({ eye, f, r, u }, aspect, wide, out) {
 const FLOATS = 16; // numbers to a flower, as the shaders are handed it (see put)
 
 /** The flower field, as one of the band's backgrounds (see js/background.js). */
-export function mount(container, { canvas, still = false, dense = true, onError, frames, typed, palette = "color" } = {}) {
+export function mount(container, { canvas, theme = "dark", still = false, dense = true, onError, frames, typed, palette = "color" } = {}) {
   const range = dense ? RANGE.dense : RANGE.light;
   const thin = dense ? THIN.dense : THIN.light;
+  let page = PAGE[theme] || PAGE.dark; // the paper it is typed on (Mono's grays are struck for it)
   const look = createGlide({ ...SHOTS.line, amplitude: 0, opacity: 0 }, RATE);
   let framed = "line"; // the framing the page last asked for
   const pointer = { x: 0, y: 0, inside: false };
@@ -1155,8 +1512,22 @@ export function mount(container, { canvas, still = false, dense = true, onError,
   let counts = { rest: 0, grown: 0 };
   let made = 0;         // flowers the pointer has brought up so far
 
-  /* GL resources, rebuilt if the context is lost and restored. */
-  let programs = null;
+  /* GL resources, rebuilt if the context is lost and restored. The field
+     is drawn by one of two sets of programs (see STRIKE). Color's are as
+     they were before Mono had a light of its own, with nothing of Mono in
+     them: a visitor in Color waits for no more than before. Mono's draw
+     Mono and the change between the two. Each is built when its palette
+     is first asked for: the one the field starts in before the field is
+     ready, the other when it is chosen, or in an idle moment once the
+     field is up, so that the change does not wait for it. A third set,
+     the two programs that give near things their room in Mono (see MONO),
+     is built behind Mono's, and the picture does not wait for it: it is
+     drawn without until they are there. Each as { programs, state }:
+     "building", "ready", or "failed". */
+  const sets = { color: null, mono: null, room: null };
+  let shownOnce = false; // a picture has been drawn
+  let spare = false;     // the set the field did not start in has been seen to
+  let released = false;
   let rest = null;      // { buffer, strands, heads }: the flowers at rest, and the two ways their numbers are read
   let extra = null;     // the same for those the pointer brought up
   let plain = null;     // (for what needs no attributes)
@@ -1182,12 +1553,9 @@ export function mount(container, { canvas, still = false, dense = true, onError,
   const surface = stage.canvas;
 
   function init() {
-    programs = createPrograms(gl, {
-      strand: [STRAND_VERTEX, STRAND_FRAGMENT],
-      head: [HEAD_VERTEX, HEAD_FRAGMENT],
-      ground: [GROUND_VERTEX, GROUND_FRAGMENT],
-      mist: [FULLSCREEN, MIST_FRAGMENT],
-    });
+    sets.color = sets.mono = sets.room = null;
+    spare = false;
+    build(lit.goal < 1 || lit.now < 1 ? "mono" : "color");
     const hold = () => {
       const buffer = gl.createBuffer();
       const reading = (every) => {
@@ -1209,6 +1577,65 @@ export function mount(container, { canvas, still = false, dense = true, onError,
     extra = hold();
     plain = gl.createVertexArray();
     stale = staleGrown = dirty = true;
+  }
+
+  /** Starts building a set of programs, if it has not been. */
+  function build(which) {
+    if (sets[which] || released) return;
+    sets[which] = {
+      state: "building",
+      programs: createPrograms(gl, which === "mono" ? {
+        strand: [STRAND_VERTEX, inMono(STRAND_FRAGMENT)],
+        head: [HEAD_VERTEX, inMono(HEAD_FRAGMENT)],
+        ground: [GROUND_VERTEX, inMono(GROUND_FRAGMENT)],
+        mist: [FULLSCREEN, inMono(MIST_FRAGMENT)],
+      } : which === "room" ? {
+        lane: [LANE_VERTEX, BLANK_FRAGMENT],
+        room: [headVertex(true), ROOM_FRAGMENT],
+      } : {
+        strand: [STRAND_VERTEX, STRAND_FRAGMENT],
+        head: [HEAD_VERTEX, HEAD_FRAGMENT],
+        ground: [GROUND_VERTEX, GROUND_FRAGMENT],
+        mist: [FULLSCREEN, MIST_FRAGMENT],
+      }),
+    };
+    // (Behind Mono's own, so that they are built after them.)
+    if (which === "mono") build("room");
+  }
+
+  /** Whether a set is built. If Color's cannot be, the field cannot (it
+      throws, and the page falls back). If Mono's cannot be, Mono is left
+      to Color's, which draw it in the colours' own grays, as it was
+      before it had any of its own; if the room's cannot, Mono does
+      without room. Once a set is built the picture is drawn again: a
+      still one would otherwise stay as it was. */
+  function ready(which) {
+    const set = sets[which];
+    if (!set || set.state !== "building") return set?.state === "ready";
+    if (which === "color") {
+      if (!set.programs.ready()) return false;
+    } else {
+      try {
+        if (!set.programs.ready()) return false;
+      } catch {
+        set.programs.dispose();
+        set.state = "failed";
+        if (which === "mono") build("color");
+        return false;
+      }
+    }
+    set.state = "ready";
+    dirty = true;
+    return true;
+  }
+
+  /** The set the field is drawn by, the palette standing so far toward
+      Color (0 grays, 1 colours): Mono's for Mono and for a change of
+      palette; Color's for Color (or Mono's, until Color's are built: in
+      Color the two draw the same). None: what it needs is not built yet. */
+  function drawnBy(shown) {
+    if (shown < 1) return ready("mono") ? "mono" : sets.mono?.state === "failed" && ready("color") ? "color" : null;
+    return ready("color") ? "color" : ready("mono") ? "mono" : null;
   }
 
   /* --- The camera. */
@@ -1691,7 +2118,9 @@ export function mount(container, { canvas, still = false, dense = true, onError,
 
   /* --- Drawing. */
 
-  function render(cam) {
+  function render(cam, by) {
+    const programs = sets[by].programs;
+    const room = by === "mono" && ready("room") ? sets.room.programs : null;
     const aspect = size.w / size.h;
     const t = wide();
     viewProjection(cam, aspect, t, matrix);
@@ -1709,6 +2138,8 @@ export function mount(container, { canvas, still = false, dense = true, onError,
       windData.set([g.wx, g.wz, GUST.sweep, GUST.lean], i * 4);
     });
     const amplitude = clamp(look.now.amplitude, 0, 1);
+    const shown = still ? lit.goal : lit.now; // the palette as it is drawn: 0 grays, 1 colours
+    const key = unit(MONO.from);
     const common = (u) => {
       gl.uniformMatrix4fv(u.uViewProj, false, matrix);
       gl.uniform3fv(u.uEye, cam.eye);
@@ -1721,7 +2152,19 @@ export function mount(container, { canvas, still = false, dense = true, onError,
       gl.uniform4f(u.uScreen, surface.width, surface.height, surface.height / (2 * t), cell);
       gl.uniform4f(u.uSight, SIGHT.near[0], SIGHT.near[1], thin, range);
       gl.uniform1f(u.uTyped, typing ? 1 : 0);
-      gl.uniform1f(u.uLit, still ? lit.goal : lit.now);
+      gl.uniform1f(u.uLit, shown);
+      if (shown < 1) {
+        // (Mono's numbers: see MONO. In Color none of them is read.)
+        gl.uniform4f(u.uPage, page[0], page[1], page[2], 0);
+        gl.uniform4f(u.uKey, key[0], key[1], key[2], MONO.fill);
+        gl.uniform4f(u.uForm, MONO.arch, MONO.through, MONO.throat, MONO.lap);
+        gl.uniform2f(u.uLee, MONO.lee, MONO.round);
+        gl.uniform4f(u.uTone, MONO.dense, MONO.under, MONO.foot, MONO.own[0]);
+        gl.uniform4f(u.uSoft, MONO.soft[0], MONO.soft[1], MONO.soft[2], MONO.least);
+        gl.uniform4f(u.uRoom, MONO.lane, MONO.ring, MONO.behind, MONO.own[1]);
+        gl.uniform2f(u.uNear, MONO.near[0], MONO.near[1]);
+        gl.uniform1f(u.uKeep, MONO.own[2]);
+      }
       if (u.uGust) {
         gl.uniform1i(u.uGusts, gusts.length);
         gl.uniform4fv(u.uGust, gustData);
@@ -1748,6 +2191,24 @@ export function mount(container, { canvas, still = false, dense = true, onError,
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
+
+    // In Mono, the room near stems and near blooms are given, before anything that might show in it (see MONO).
+    if (shown < 1 && room && (MONO.lane > 0 || MONO.ring > 0)) {
+      for (const [set, count] of [[rest, counts.rest], [extra, counts.grown]]) {
+        if (!count) continue;
+        gl.bindVertexArray(set.heads);
+        if (MONO.lane > 0) {
+          u = room.use("lane");
+          common(u);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEGMENTS + 1), count);
+        }
+        if (MONO.ring > 0) {
+          u = room.use("room");
+          common(u);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+        }
+      }
+    }
 
     // The ground's points.
     const columns = Math.ceil((box.maxX - box.minX) / SPECKS.apart) + 2;
@@ -1776,7 +2237,9 @@ export function mount(container, { canvas, still = false, dense = true, onError,
   }
 
   function frame(elapsed) {
-    if (!programs.ready()) return null;
+    // (Whatever is being built is asked after; until the set the field starts in is, there is no picture.)
+    for (const which of ["color", "mono", "room"]) if (sets[which]?.state === "building") ready(which);
+    if (!shownOnce && !drawnBy(lit.goal)) return null;
     const dt = clamp(elapsed, 0, 1 / 20);
     let moving = false;
     if (!still) {
@@ -1794,7 +2257,8 @@ export function mount(container, { canvas, still = false, dense = true, onError,
         stale = true;
       }
       if (lit.now !== lit.goal) {
-        lit.now = lit.goal > lit.now ? Math.min(lit.goal, lit.now + lit.pace * dt) : Math.max(lit.goal, lit.now - lit.pace * dt);
+        // (A change away from Color waits for Mono's programs, which draw it, to be built.)
+        if (lit.now < 1 || lit.goal >= 1 || drawnBy(0)) lit.now = lit.goal > lit.now ? Math.min(lit.goal, lit.now + lit.pace * dt) : Math.max(lit.goal, lit.now - lit.pace * dt);
         moving = true;
       }
 
@@ -1816,11 +2280,21 @@ export function mount(container, { canvas, still = false, dense = true, onError,
       tend(dt);
     }
 
-    if (still && !dirty) return "rest";
+    // (The picture stands as it is while what its palette needs is being built, and is drawn again once it is.)
+    const building = ["color", "mono", "room"].some((which) => sets[which]?.state === "building");
+    const by = drawnBy(still ? lit.goal : lit.now);
+    if (!by) return "moving";
+    if (still && !dirty) return building ? "idle" : "rest";
     dirty = false;
-    render(camera());
+    render(camera(), by);
     stage.drawn(clamp(look.now.opacity, 0, 1));
-    if (still) return "rest";
+    if (!shownOnce) shownOnce = true;
+    // The other set, in an idle moment, where building it holds nothing up (see sets).
+    if (!spare && !building) {
+      spare = true;
+      if (gl.getExtension("KHR_parallel_shader_compile")) (window.requestIdleCallback || ((task) => setTimeout(task, 1500)))(() => { build("color"); build("mono"); stage.wake(); });
+    }
+    if (still) return building ? "idle" : "rest";
     const settling = Math.abs(steer.yaw - steer.to) > 1e-5 || Math.abs(steer.velocity) > 1e-5;
     const busy = moving || settling || gusts.length > 0 || grown.length > 0 || leaving.length > 0;
     return busy ? "moving" : "idle";
@@ -1832,7 +2306,8 @@ export function mount(container, { canvas, still = false, dense = true, onError,
   };
 
   function release() {
-    programs?.dispose();
+    released = true;
+    for (const which of ["color", "mono", "room"]) if (sets[which] && sets[which].state !== "failed") sets[which].programs.dispose();
     for (const set of [rest, extra]) {
       if (!set) continue;
       gl.deleteBuffer(set.buffer);
@@ -1865,8 +2340,11 @@ export function mount(container, { canvas, still = false, dense = true, onError,
       redraw();
     },
 
-    /** (The colours are the picture's own on either page.) */
-    setTheme() {
+    /** The page's theme. The colours are the picture's own on either
+        page; Mono's grays are struck for the paper they stand on (see
+        MONO, PAGE). */
+    setTheme(name) {
+      page = PAGE[name] || PAGE.dark;
       redraw();
     },
 
@@ -1876,6 +2354,7 @@ export function mount(container, { canvas, still = false, dense = true, onError,
         overtaken midway turns back from where it is. */
     setPalette(name, ms = 0) {
       lit.goal = name === "mono" ? 0 : 1;
+      if (sets.color || sets.mono) build(lit.goal < 1 ? "mono" : "color");
       if (ms > 0 && !still) lit.pace = 1000 / ms;
       else lit.now = lit.goal;
       redraw();

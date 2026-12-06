@@ -17,7 +17,7 @@ This is the sourcecode for my personal website.
 | `js/clearing.js` | Where the band's characters make way for the words set over it (the caption, the readout, the row pointed at): every cell's distance from the letters' own ink, and which words the band gathers at where the pointer is on them (a list's row) |
 | `js/stage.js` | WebGL 2 lifecycle and framing helpers, loaded only with an alternate background |
 | `js/slats.js`, `js/topography.js` | Plain-JS ports of React Bits Micro Slats and Topography |
-| `js/flowers.js` | The Flower Field background: a meadow of flowers modelled one by one (stem, leaves and a bloom of one of thirteen kinds), planted in clusters, the camera that drifts over it and turns a little with the pointer, the flowers that come up under the pointer (more the longer it stays), the band of wind a press sends through them, and the change between Mono and Color; drawn out of sight as a picture in parts for the screen to type |
+| `js/flowers.js` | The Flower Field background: a meadow of flowers modelled one by one (stem, leaves and a bloom of one of thirteen kinds), planted in clusters, the camera that drifts over it and turns a little with the pointer, the flowers that come up under the pointer (more the longer it stays), the band of wind a press sends through them, the change between Mono and Color, and Mono's own grays and light; drawn out of sight as a picture in parts for the screen to type |
 | `js/cursor.js` | The elastic cursor: a ring typed in characters on the page's grid |
 | `js/text.js` | The typewriter: text types itself in, a key at a time, on one clock locked to the display's frames |
 | `js/blog.js` | The blog: a sheet for each post, a post's text fetched and set when it is first wanted, the list of its sections, and `<post-demo>`, the frame a post's live demos run in |
@@ -153,16 +153,83 @@ picture in parts (`PARTS`, `OWN` in `js/ascii.js`):
 - **Its own colors.** With **Color** each character is struck in the color
   of its part: petals, hearts, leaves and stems in the photograph's hues,
   each set as light as a thin stroke has to be on the dark page to read
-  as that color, and a little more vivid (`TINT`). With **Mono** the same
-  picture is drawn in its grays. What tells the parts apart there is
-  their characters (a stroke, a figure, a point), how heavy they are, and
-  how light: petals lightest, then hearts, stems, leaves.
+  as that color, and a little more vivid (`TINT`).
+- **Mono has grays and a light of its own** (`MONO` in `js/flowers.js`).
+  The colors' own grays did not do. In them a cosmos's heart was 32 of
+  255 from its petals, an aster's 24 and a marigold's 20; a bloom's two
+  sides were the same gray, so nothing said how it was turned; a bloom
+  behind a stem took the stem's cells; and what stood far off was nearly
+  as strong as what stood near. In Mono, now:
+  - *Every part has a gray of its own.* A part's gray is its color's as an
+    old film would take it, less of its red and more of its blue (`film`),
+    so the yellow and orange kinds are darker than the white ones. A
+    bloom's heart is then set off from its petals: no lighter than half
+    their gray under light petals, a third of the scale lighter in darker
+    ones (`GRAY`). On the dark page a near cosmos's heart is 60 of 255
+    from its petals, a marigold's 66, an ox-eye's 93. Stems are quieter
+    than any bloom's lit side (a third of a white petal's contrast with
+    the paper), leaves quieter again.
+  - *One light, from the left.* It comes from above, to the left and a
+    little behind the camera, and it stays there as the camera turns:
+    nothing in it goes by where the eye is, so a bloom keeps its grays as
+    the view turns, and what moves is only where it stands. A petal is
+    taken to arch, so the petals on the side of the light are lit and
+    those across the bloom are in shade, darker toward their tips; the
+    far side of a bloom is in the bloom's own shade besides; a seed ball
+    or a dome darkens across its width; a hair, which has no face to
+    turn, is lit half round. Petals are darker down in the throat and
+    where one lies under the next; a stem is darker under its own bloom
+    and down among the others. A near bloom's lit side then has 1.3 to
+    2.3 times the contrast with the paper that its far side has, by kind
+    (a button's dome 2.6).
+  - *The character follows the light, the gray the part.* A set's
+    heaviest character is kept for a part in full light, its lighter ones
+    for a part in shade, its point for the dark of a throat (over the
+    petals of near blooms: the heaviest 58%, the next two 16% and 25%,
+    the point hardly ever); and each is struck in the part's own gray
+    under that light. So a heart is a heavy character in a dark gray
+    among light ones, and a petal's turn from the light shows twice, in
+    its characters and in their gray.
+  - *Far off, softer.* Everything draws toward the paper's gray with
+    distance, from 4 m off to 9.5 m, by six tenths at the most, and a
+    bloom's two sides draw together with it: blooms past 8 m have half
+    the contrast with the paper that near ones have. The near flowers
+    keep the whole range.
+  - *Room for what is near.* Where two parts meet in one character's cell
+    the screen gives it to the one later in the field's list, whichever is
+    nearer: a bloom behind a near stem took the stem's cells, so a stem
+    was broken wherever it crossed a clump. In Mono a near stem is given
+    a lane, one character to either side, and a near bloom a ring one
+    character wide about its own outline, in which nothing further off
+    shows (both are drawn into the depth buffer first, a little behind
+    the stem or the bloom, by two programs of their own, which Mono's
+    picture does not wait for). A tall stem in front of a clump then has
+    its stroke in 19 of the 20 rows of characters it crosses, where it
+    had it in 5 of 6; no stem behind a near bloom comes up to its
+    outline; and a bloom in front of blooms whose characters come later
+    keeps nine in ten of the cells it reaches into, where it kept half.
+    The lanes and rings narrow to nothing between 5.5 and 8.5 m off.
+  - *What the pointer brings up has a light of its own.* Its blooms are
+    lit evenly, with no side in shade, and a little lighter than their
+    kind; their room is wider; and they do not soften with distance. So
+    the trail shows against the meadow it crosses, for as long as it
+    stands.
+  - *On either paper.* The grays are struck for the paper they stand on
+    (`PAGE`), and nothing is struck in a gray within a tenth of the
+    paper's. On the gray paper of the light page a white petal in shade
+    would be the paper's own gray, or darker: there, petals and seeds are
+    struck lighter than the paper whatever shade they are in, hearts
+    darker, and stems, leaves and soil darker but quieter.
+
+  **Color** is as it was: none of Mono's numbers is read when the palette
+  is Color, and its picture is the same texel for texel.
 - **Every flower by itself.** Thirteen kinds bloom, each after blooms of
   the photograph, and three more cover the ground (`SPECIES`). Each is
   told from the others by more than its color: what its bloom is put
   together from, how large it is and which way it faces, what its middle
   is, how high it stands and where its leaves are. They were looked at
-  side by side in **Mono** first, where only the characters tell.
+  side by side in **Mono** first, as it then was, where only the
+  characters told.
 
   | Kind | After the photograph's | What marks it, in characters |
   |---|---|---|
@@ -335,9 +402,19 @@ picture in parts (`PARTS`, `OWN` in `js/ascii.js`):
   characters), are fetched and built when it is first chosen, or when the
   pointer rests on its name; a visitor who never chooses it pays for none
   of it, and the other three backgrounds are typed by the very programs
-  they were typed by before. Chosen cold, with no pointer resting on its
-  name first, it is ready about two fifths of a second after the press
-  (Topography in a sixth, Slats in a tenth), and its change starts then.
+  they were typed by before. Its own programs come as sets (`sets` in
+  `js/flowers.js`). Color's four hold nothing of Mono: they are what they
+  were before Mono had a light of its own, and are built as fast. Mono's
+  four also draw the change between the palettes. Only the set of the
+  palette the visitor is in is built before the field shows; the other
+  is built in an idle moment after, so that a change of palette finds it
+  ready (pressed sooner, the change starts once it is). The two programs
+  that give near things their room in Mono are built behind Mono's, and
+  its picture is drawn without room until they are there. Chosen cold,
+  with no pointer resting on its name first, the field is ready about
+  two fifths of a second after the press in Color, as it was, and about
+  a third longer in Mono, whose bloom program is larger (Topography in
+  a sixth, Slats in a tenth), and its change starts then.
   If it cannot be loaded or built, it leaves
   the choices for that visit, which is announced, and the page stays with
   (or falls back to) a background that works.
@@ -355,8 +432,9 @@ light page is kept for its return, not removed: its palette
 (`[data-theme="light"]` in `css/main.css`), how its characters are struck
 (`STRIKE.light` in `js/ascii.js`) and the typed change of theme
 (`setTheme` in `js/main.js`). What follows about it describes it as it is
-kept. (The flower field's colors were chosen for the dark page; it has
-not been looked at on the light one.)
+kept. (The flower field's colors were chosen for the dark page, and
+Color has not been looked at on the light one. Its Mono is struck for
+either paper, and was checked on both: see Mono above.)
 
 The page has two themes, grays only, a paper and three inks each
 (`css/main.css`). The dark one is the reference, and the light one is
@@ -674,6 +752,9 @@ else. What keeps that down, and what to keep in mind when changing it:
   Waves keeps it 23% busy, both at 120 frames a second; the page's own
   work is 41 ms in a second against 36. At 1440 x 800 x2 the typing is
   four times the pixels: 33%, Waves 25%, still 120 frames a second.
+  Mono, with its light and the two passes that give near things their
+  room, costs what Color does to within two points of the GPU (measured
+  side by side: 30.6% and 31.5% on a day when Waves took 29.9%).
   Its programs and its strip of characters are built when it is first
   chosen, so the page starts no heavier than it did.
 - **Scrolling a post.** On a screen between 1 and 1.5 device px to a CSS
