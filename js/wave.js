@@ -15,9 +15,12 @@
    the switch that was pressed, and each cell turns over from the old page
    to the new: up through the characters in the old ink on the old paper,
    until it is nearly all ink, then down through them again in the new ink
-   on the new paper. (The old ink is the new paper's shade, and the old
-   paper the new ink's: the palette is symmetric, main.css. So the cell
-   grows lighter, or darker, a step at a time all the way across.)
+   on the new paper. (However full of its light ink, a cell of the dark
+   page stays darker than a cell of the light page, however full of its
+   dark one: so the cell grows lighter, or darker, a step at a time all
+   the way across.) Where the band's own ground shows, the cells are
+   struck on that ground instead of the paper (`ground`), on each page as
+   the page has it.
 
    The cells are the page's own (the band's grid, carried over the page:
    see js/frame.js), so a wave takes the place of the band's characters
@@ -90,6 +93,8 @@ uniform float uTravel;     // the share of the run the front takes to cross
 uniform vec4 uKind;        // rest, span, first, count (see KINDS)
 uniform float uHold;       // 1: a cell keeps the look after its last step
 uniform float uLooks;      // how many looks the strip holds
+uniform float uRows;       // how many rows of them: on paper, and (2) on the band's own ground under those
+uniform vec4 uGround;      // where the cells take the second row: left, top, right, bottom (px from the canvas's top-left)
 uniform sampler2D uStrip;  // the looks, side by side
 uniform sampler2D uTurns;  // each cell's nudge (a tile of ${TILE} x ${TILE}, repeating)
 
@@ -116,7 +121,8 @@ void main() {
   // strip is read between its texels, and must not take in the next look.)
   vec2 inset = 0.5 * uCell / uTile;
   vec2 inside = clamp(within, inset, uCell - inset);
-  vec2 texel = vec2((look * uCell.x + inside.x) / (uLooks * uCell.x), inside.y / uCell.y);
+  float row = uRows > 1.5 && mid.x > uGround.x && mid.x < uGround.z && mid.y > uGround.y && mid.y < uGround.w ? 1.0 : 0.0;
+  vec2 texel = vec2((look * uCell.x + inside.x) / (uLooks * uCell.x), (row * uCell.y + inside.y) / (uRows * uCell.y));
   gl_FragColor = vec4(texture2D(uStrip, texel).rgb, 1.0);
 }
 `;
@@ -126,7 +132,10 @@ void main() {
               over `rect` (px): mode "fill" covers it, "clear" uncovers it,
               taking what is there as it passes, "turn" turns it over from
               one palette to another (`palettes`: [old, new], each { ink,
-              paper, theme }; the other kinds use the page's own). `from`
+              paper, band, theme }; the other kinds use the page's own),
+              its cells struck on each palette's `band` ground, not its
+              paper, where they lie in `ground` (px: { left, top, right,
+              bottom }, where the band's ground shows). `from`
               is the side the wave sets off from ("left", "right", "top",
               "bottom"), or a point of the page ({ x, y }) it spreads from.
               `clock()`, if given, says how far the run has come (0–1), in
@@ -183,7 +192,7 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || "the wave's program did not link");
       gl.useProgram(program);
       uniforms = {};
-      for (const uniform of ["uSize", "uOrigin", "uCell", "uTile", "uAlong", "uProgress", "uTravel", "uKind", "uHold", "uLooks", "uStrip", "uTurns"]) {
+      for (const uniform of ["uSize", "uOrigin", "uCell", "uTile", "uAlong", "uProgress", "uTravel", "uKind", "uHold", "uLooks", "uRows", "uGround", "uStrip", "uTurns"]) {
         uniforms[uniform] = gl.getUniformLocation(program, uniform);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -232,9 +241,11 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       Arriving: the characters, lightest first, then paper. Leaving:
       paper, then the characters, densest first. Turning over: the
       characters in the old palette, lightest first, then in the new,
-      densest first. */
+      densest first; and under that row a second, the same on each
+      palette's ground for the band, where either has one of its own (a
+      panel is paper: its waves have the one row). */
   function looksFor(mode, aw, ah, dpr, palettes) {
-    const key = [mode, aw, ah, dpr, ...palettes.flatMap(({ ink, paper, theme }) => [ink, paper, theme])].join("|");
+    const key = [mode, aw, ah, dpr, ...palettes.flatMap(({ ink, paper, band, theme }) => [ink, paper, band, theme])].join("|");
     let strip = strips.get(key);
     if (!strip) {
       const [first, second = first] = palettes;
@@ -248,11 +259,15 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       const looks = mode === "fill" ? [...tiles(first), blank]
         : mode === "clear" ? [blank, ...tiles(first).reverse()]
         : [...tiles(first), ...tiles(second).reverse()];
+      const onBand = (palette) => ({ ...palette, paper: palette.band || palette.paper });
+      const grounded = mode === "turn" && palettes.some((palette) => palette.band && palette.band !== palette.paper)
+        ? [...tiles(onBand(first)), ...tiles(onBand(second)).reverse()] : null;
       const picture = document.createElement("canvas");
       picture.width = aw * looks.length;
-      picture.height = ah;
+      picture.height = ah * (grounded ? 2 : 1);
       const ctx = picture.getContext("2d");
       looks.forEach((look, k) => ctx.drawImage(look, k * aw, 0));
+      grounded?.forEach((look, k) => ctx.drawImage(look, k * aw, ah));
       if (strips.size > 8) { // (a few at most: two themes, three kinds)
         for (const old of strips.values()) gl.deleteTexture(old.texture);
         strips.clear();
@@ -267,7 +282,7 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      strip = { texture, count: looks.length };
+      strip = { texture, count: looks.length, rows: grounded ? 2 : 1 };
       strips.set(key, strip);
     }
     gl.bindTexture(gl.TEXTURE_2D, strip.texture);
@@ -286,7 +301,7 @@ export function createWave({ still = false, name = "wipe" } = {}) {
     canvas.width = canvas.height = 1;
   }
 
-  function start({ rect, mode = "fill", from = "right", ms = 500, palettes = null, clock = null, cover = null, done = null }) {
+  function start({ rect, mode = "fill", from = "right", ms = 500, palettes = null, ground = null, clock = null, cover = null, done = null }) {
     finish();
     if (still || !rect || rect.width < 1 || rect.height < 1 || !init()) {
       done?.();
@@ -332,6 +347,11 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       gl.uniform4f(uniforms.uKind, kind.rest, kind.span, kind.first, kind.count);
       gl.uniform1f(uniforms.uHold, kind.hold ? 1 : 0);
       gl.uniform1f(uniforms.uLooks, strip.count);
+      // (The second row, on the band's ground, where that shows: without
+      // a place for it, every cell is struck on paper.)
+      gl.uniform1f(uniforms.uRows, strip.rows);
+      if (ground && strip.rows > 1) gl.uniform4f(uniforms.uGround, (ground.left - left) * dpr, (ground.top - top) * dpr, (ground.right - left) * dpr, (ground.bottom - top) * dpr);
+      else gl.uniform4f(uniforms.uGround, 0, 0, 0, 0);
     } catch (error) {
       console.warn("The page's waves are unavailable:", error?.message || error);
       broken = true;

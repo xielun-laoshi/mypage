@@ -7,6 +7,15 @@
 .nl-us { --c: var(--ink); }
 .nl-top { --c: var(--ink-2); }
 .nl-field { --c: var(--ink-3); }
+/* (Marks are told apart by their tone alone. On the light page the quieter
+   inks stand close to the first, to stay readable as text on its gray;
+   there the bots' marks are the ink at the strengths the dark page's
+   second and third inks have over its paper, 64% and 35%, which keeps the
+   three as far apart as they are on the dark page.) */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  [data-theme="light"] .nl-top { --c: color-mix(in srgb, var(--ink) 64%, var(--bg)); }
+  [data-theme="light"] .nl-field { --c: color-mix(in srgb, var(--ink) 34.6%, var(--bg)); }
+}
 .nl-label { font-size: var(--fs-label); line-height: 1.4; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
 .nl-label.is-ink { color: var(--ink); }
 .nl-v { font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }

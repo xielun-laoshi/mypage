@@ -110,6 +110,10 @@ export default function mount(stage, demo) {
       .cf-fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; }
       .cf-fill.is-model { background: var(--ink-2); }
       .cf-fill.is-field { background: var(--ink); }
+      /* (Told apart by tone, as the post's charts are: on the light page, see charts.css.) */
+      @supports (color: color-mix(in srgb, red 50%, blue)) {
+        [data-theme="light"] .cf-fill.is-model { background: color-mix(in srgb, var(--ink) 64%, var(--bg)); }
+      }
       .cf-price { position: absolute; top: -0.45em; bottom: -0.45em; border-left: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--bg); }
       .cf-num { text-align: right; font-variant-numeric: tabular-nums; }
       .cf-axis { grid-column: 2; position: relative; height: 1.3em; color: var(--ink-2); }

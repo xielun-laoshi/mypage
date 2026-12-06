@@ -32,8 +32,9 @@
    -------------------------------------------------------------------------- */
 
 :root {
-  /* The palette is symmetric (light = 255 - dark), so the cursor lens maps
-     each theme exactly onto the other with a plain invert(1). */
+  /* Two palettes, grays only: a paper and three inks each. This one, the
+     dark page's, is the reference; the light page's (below) is made from
+     it. */
   --bg: #121212;
   --ink: #e8e8e8;
   --ink-2: #9b9b9b;   /* secondary text, 6.7:1 on --bg */
@@ -89,17 +90,31 @@
   :root { --line: 15dvh; --mid: 50dvh; }
 }
 
-/* (Dark type on light paper reads lighter than it is, and the frame's
+/* The light page. As the dark page's negative (#ededed) it gave off 85% of
+   the light a white screen does, over nearly all of its area, where the
+   dark page gives off 2%: hard on the eyes. So its paper is a middle gray
+   that gives off 35%, and its other colors are the dark page's own: its
+   ink is the dark page's paper, and the band's ground (--band: a shade
+   under the paper, so that the field lies set into the page, and less of
+   the page is its lightest tone) is the dark page's second ink. It goes
+   no deeper: at this gray dark type and light type are about as strong
+   as each other, and under it the page would want the dark page's light
+   ink. The two quieter inks keep the contrast they had on the lighter
+   paper (5:1 and 2.2:1), against the band, the deepest ground they stand
+   on.
+
+   (Dark type on light paper reads lighter than it is, and the frame's
    typed parts, thin at 9 px, came out pale and soft on the light page. As
    the screen does with its own there (STRIKE in js/ascii.js), they are set
    in the regular cut at every pixel ratio and firmed: struck four times
    in one place (--typed-firm, shadows that are the type itself), which
    draws their soft edges up toward full ink.) */
 [data-theme="light"] {
-  --bg: #ededed;
-  --ink: #171717;
-  --ink-2: #646464;   /* 5.1:1 on --bg */
-  --ink-3: #a3a3a3;
+  --bg: #a0a0a0;
+  --band: #9b9b9b;
+  --ink: #121212;     /* 7.2:1 on --bg */
+  --ink-2: #2c2c2c;   /* 5.0:1 on --band */
+  --ink-3: #636363;
   --typed-weight: 400;
   --typed-firm: 0 0 0 currentColor, 0 0 0 currentColor, 0 0 0 currentColor;
 }
@@ -380,7 +395,9 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* The band is whole rows of its grid: its first row starts a little above
    the top line and its last ends a little below the bottom one (--ov-top,
    --ov-bottom, a row at the most: js/frame.js works them out), so the
-   rulers, on the rows next to those, stand against its own characters. */
+   rulers, on the rows next to those, stand against its own characters.
+   (On the light page it has a ground of its own, --band, which so ends on
+   those rows too; on the dark page its ground is the page's.) */
 .band {
   position: fixed;
   z-index: 1;
@@ -389,6 +406,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   left: 0;
   right: 0;
   overflow: hidden;
+  background: var(--band, transparent);
 }
 
 /* A finger drags across the field to probe it (pinch zoom still works). */
@@ -1421,7 +1439,8 @@ post-demo { display: block; counter-increment: demo; }
    the rulers' type. Its block of 15 × 13 cells is centered on the pointer;
    each of the ring's characters is set in a cell of paper, so that over the
    band the ring cuts a clean circle through the band's own characters (on
-   paper, it is the characters alone).
+   paper, it is the characters alone). (Those cells lie on the band, so
+   their paper is the band's ground where it has its own.)
    -------------------------------------------------------------------------- */
 
 .cursor {
@@ -1444,7 +1463,7 @@ post-demo { display: block; counter-increment: demo; }
   padding-left: calc(var(--typed-track) / 2); /* centered in its cell */
   vertical-align: top;
   font-style: normal;
-  background: var(--bg);
+  background: var(--band, var(--bg));
 }
 
 /* Over a link or reading text, the ring's characters are set over the
@@ -1641,14 +1660,17 @@ post-demo { display: block; counter-increment: demo; }
   .theme { flex-direction: column-reverse; }
 
   /* Three links above the axis: on a short screen their rows close up to
-     fit, as the backgrounds' do below. */
+     fit (4.2em: three lines of type). */
   .nav { gap: clamp(2px, (var(--line) - var(--gap) - var(--cell-h) / 2 - var(--ov-top) - 4.2em - 8px) / 2, max(0.7em, 12px)); }
 
-  /* Three backgrounds, where the themes are two: on a short screen their
-     rows close up to fit under the axis (4.2em: three lines of type). */
+  /* Four backgrounds, where the palettes are two: they stand in two
+     columns, in reading order, and so in two rows as the palettes do
+     (four rows would not fit under the axis on a short screen). */
   .mode {
-    align-items: flex-start;
-    gap: clamp(4px, (var(--line) - var(--gap) - var(--cell-h) / 2 - var(--ov-bottom) - 4.2em - 8px) / 2, max(0.7em, 12px));
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: start;
+    column-gap: 2.6em;
   }
 
   /* Brackets close up against their labels, to keep inside the edges. */

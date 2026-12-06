@@ -193,9 +193,12 @@
     <!-- The background switch: js/main.js adds a button for each background
          this device can show (MODES in js/background.js) -->
     <div class="mode" role="group" aria-label="Background"></div>
-    <div class="theme" role="group" aria-label="Color theme">
-      <button type="button" data-theme-set="dark" aria-pressed="true">Dark</button>
-      <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <!-- The palette, where the themes stood: the page in one ink, or with
+         the colors its background has (js/main.js; the light page is
+         kept, out of reach: see README) -->
+    <div class="theme" role="group" aria-label="Palette">
+      <button type="button" data-palette-set="mono" aria-pressed="false">Mono</button>
+      <button type="button" data-palette-set="color" aria-pressed="true">Color</button>
     </div>
     <p class="mode-news visually-hidden" aria-live="polite"></p>
   </footer>
