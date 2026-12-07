@@ -715,6 +715,10 @@ sheetMedia.addEventListener("change", updateSheet);
    cells, each a character on paper while it turns over, lie over the
    opening's edge, so all that is seen is the cells turning. Where the
    browser can't, or motion is reduced, the palette changes at once.
+
+   (Out of reach for now: the page is the dark page, and where the two
+   themes' switches stood are the two palettes', below. The light page,
+   and this way to it, are kept for its return: see README.)
    -------------------------------------------------------------------------- */
 const themeButtons = $$("[data-theme-set]");
 for (const button of themeButtons) {
@@ -731,10 +735,21 @@ for (const button of themeButtons) {
   for (const type of ["pointerenter", "focus"]) button.addEventListener(type, () => wave.prepare(), { once: true });
 }
 
-/** The page's palette as it is now (see looksFor in js/wave.js). */
+/** The page's palette as it is now (see looksFor in js/wave.js): its
+    paper, its ink, and the band's own ground (the paper, where the band
+    has none of its own: main.css --band). */
 function palette() {
   const style = getComputedStyle(body);
-  return { paper: style.getPropertyValue("--bg").trim(), ink: style.getPropertyValue("--ink").trim(), theme: body.dataset.theme };
+  const paper = style.getPropertyValue("--bg").trim();
+  return { paper, band: style.getPropertyValue("--band").trim() || paper, ink: style.getPropertyValue("--ink").trim(), theme: body.dataset.theme };
+}
+
+/** Where the band's ground shows just now (px): the band, as far as a
+    panel open beside it; nowhere under a sheet. */
+function groundShown() {
+  const panel = panelOf(state);
+  if (panel && isSheet(panel)) return null;
+  return { left: bandRect.left, top: bandRect.top, right: bandRect.right - (panel ? panelWidth : 0), bottom: bandRect.bottom };
 }
 
 /** Runs `task` in an idle moment (or soon, where there are none). */
@@ -748,7 +763,7 @@ function setTheme(theme, from = { x: innerWidth / 2, y: innerHeight / 2 }) {
     body.dataset.theme = theme;
     field.setTheme(theme);
     for (const b of themeButtons) b.setAttribute("aria-pressed", String(b.dataset.themeSet === theme));
-    $('meta[name="theme-color"]').content = theme === "dark" ? "#121212" : "#ededed";
+    $('meta[name="theme-color"]').content = palette().paper;
   };
   // (The panels' characters, struck again for the new palette, in time for
   // the next panel.)
@@ -777,6 +792,7 @@ function setTheme(theme, from = { x: innerWidth / 2, y: innerHeight / 2 }) {
       from,
       ms: TURNING,
       palettes: [before, palette()],
+      ground: groundShown(),
       clock: () => (opening ? opening.currentTime / TURNING : 0),
       // (Cut short, by a resize say, it takes the browser's part with it:
       // the opening's edge is never left bare.)
@@ -826,11 +842,39 @@ addEventListener("click", (e) => {
 }, true);
 
 /* --------------------------------------------------------------------------
-   Background: the backgrounds this device can show sit side by side, like
-   the two themes, with the one chosen marked (js/background.js changes
-   between them and keeps the choice for the next visit). A pointer that
-   rests on a choice has it built out of sight, so that pressing it starts
-   the change on that frame.
+   Palette: the page in one ink (Mono), or with the colors its background
+   has (Color). Only the flower field has any: the other backgrounds are
+   struck in the page's ink either way. The two stand where the themes
+   did, the one in use marked; js/background.js keeps the choice for the
+   next visit, and has the flower field, in view, go over to it as its
+   light would. (Not to be confused with palette() above, the theme's
+   paper and inks.)
+   -------------------------------------------------------------------------- */
+const paletteButtons = $$("[data-palette-set]");
+
+function showPalette() {
+  for (const b of paletteButtons) b.setAttribute("aria-pressed", String(b.dataset.paletteSet === field.palette));
+  // (Named on the page too: a post's charts take the flowers' colors in Color.)
+  document.documentElement.dataset.palette = field.palette;
+}
+
+for (const button of paletteButtons) {
+  button.addEventListener("click", () => {
+    field.setPalette(button.dataset.paletteSet);
+    showPalette();
+  });
+}
+showPalette();
+
+/* --------------------------------------------------------------------------
+   Background: the backgrounds offered that this device can show sit side
+   by side, like the two palettes, with the one chosen marked
+   (js/background.js changes between them and keeps the choice for the
+   next visit). Only one is offered now, the flower field: it stands
+   alone, marked, and names what the band shows. (Where it can't run, the
+   band shows a background that is not offered, and the switch goes.) A
+   pointer that rests on a choice has it built out of sight, so that
+   pressing it starts the change on that frame.
    -------------------------------------------------------------------------- */
 const modeGroup = $(".mode");
 const modeNews = $(".mode-news");
@@ -881,7 +925,7 @@ function showMode(dropped) {
     modeButtons.delete(id);
     if (focused) modeButtons.get(mode)?.focus({ preventScroll: true });
   }
-  modeGroup.hidden = modeButtons.size < 2;
+  modeGroup.hidden = modeButtons.size < 1;
   if (dropped) modeNews.textContent = `The ${dropped.label} background isn't available on this device.`;
 }
 showMode();
@@ -1011,7 +1055,7 @@ async function intro() {
   // characters while the frame's labels type in, one after another (the
   // nav, the choices under the axis, the readout), then the caption.
   const name = frame.develop({ delay: 80, ms: 760 });
-  [...$$(".nav a"), ...modeButtons.values(), ...themeButtons, $(".readout")].forEach((label, i) => {
+  [...$$(".nav a"), ...modeButtons.values(), ...themeButtons, ...paletteButtons, $(".readout")].forEach((label, i) => {
     const delay = 140 + i * 70;
     const end = typeIn(label, { delay, speed: 14 });
     if (label.matches(".readout") && !hoverless.matches) reading.show({ delay, over: end - delay });

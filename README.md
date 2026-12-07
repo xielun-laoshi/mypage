@@ -8,15 +8,16 @@ This is the sourcecode for my personal website.
 |---|---|
 | `index.html` | Markup: masthead, axes, the field's band, the two lists (projects, posts), contact panel, one `<article>` per project, footer |
 | `css/main.css` | All styling: tokens (palette, type scale, layout anchors like `--line`), the frame, index, panels, motion, responsive and reduced-motion rules |
-| `js/main.js` | Entry point: hash routing between views, the two lists, panel and sheet transitions, the intro, field framing per view, probe readout, the change of theme |
+| `js/main.js` | Entry point: hash routing between views, the two lists, panel and sheet transitions, the intro, field framing per view, probe readout, the palette switch, and the change of theme (out of reach for now, see below) |
 | `js/field.js` | The particle field: GLSL shaders + a small WebGL renderer (no libraries) |
-| `js/background.js` | Mode preference, lazy loading, first-frame crossfades, visibility and teardown |
-| `js/ascii.js` | The typed screen: sets whichever background is showing in Lekton characters, and mixes two of them cell by cell while they change |
+| `js/background.js` | Mode and palette preferences, lazy loading, first-frame crossfades, visibility and teardown |
+| `js/ascii.js` | The typed screen: sets whichever background is showing in Lekton characters, and mixes two of them cell by cell while they change; and types a picture in parts (the flower field's) in smaller characters, each part from characters of its own and in its own color |
 | `js/frame.js` | The frame typed to match: the rulers on the axes and their carets on the band's grid, the panels' typed edge, the name lettered in the band's characters, and the frame's moves as stairs a character at a time; and the band's own height, a whole count of rows that reaches from ruler to ruler |
 | `js/wave.js` | The waves typed over the page, drawn by the GPU: a panel's place filling with the band's characters cell by cell, the wave that takes a panel as it passes, and a change of theme turning the whole page over from the switch |
 | `js/clearing.js` | Where the band's characters make way for the words set over it (the caption, the readout, the row pointed at): every cell's distance from the letters' own ink, and which words the band gathers at where the pointer is on them (a list's row) |
 | `js/stage.js` | WebGL 2 lifecycle and framing helpers, loaded only with an alternate background |
 | `js/slats.js`, `js/topography.js` | Plain-JS ports of React Bits Micro Slats and Topography |
+| `js/flowers.js` | The Flower Field background: a meadow of flowers modelled one by one (stem, leaves and a bloom of one of thirteen kinds), planted in clusters, the camera that drifts over it and turns a little with the pointer, the flowers that come up under the pointer (more the longer it stays), the band of wind a press sends through them, the change between Mono and Color, and Mono's own grays and light; drawn out of sight as a picture in parts for the screen to type |
 | `js/cursor.js` | The elastic cursor: a ring typed in characters on the page's grid |
 | `js/text.js` | The typewriter: text types itself in, a key at a time, on one clock locked to the display's frames |
 | `js/blog.js` | The blog: a sheet for each post, a post's text fetched and set when it is first wanted, the list of its sections, and `<post-demo>`, the frame a post's live demos run in |
@@ -41,10 +42,20 @@ The page is one screen with six views, each linkable:
 Back/forward and Escape move between them; ← / → page through projects. On
 touch screens, hold a finger on the field to probe it.
 
-The bottom-left corner offers **Waves** (the particle field), **Slats** and
-**Topography** side by side, the chosen one marked like the theme. The choice
-is saved in `localStorage` (key `background`); blocked storage or an unknown
-value falls back to Waves. The other backgrounds' code is fetched in an idle
+The bottom-left corner names the background, **0x466C6F7765727300** (the
+flower field, by the bytes of "Flowers" and a closing NUL in ASCII),
+marked as chosen: it is the only one offered. **Waves** (the particle
+field), **Slats** and **Topography** are kept in the code but not offered
+(`hidden` in `js/background.js`); Waves stands in where the flower field
+can't run (no WebGL 2, or it fails to load), and the switch then goes. The
+choice is saved in `localStorage` (key `background`); blocked storage, an
+unknown value or one no longer offered opens the flower field, and what was
+saved is left as it was. The bottom-right corner offers the two palettes,
+**Mono** and **Color**, marked the same way and saved apart from the
+background (key `palette`; Color for a new visitor): the page in one ink,
+or with the flower field's colors, which a post's charts take too. Waves
+has none, so where it stands in, Mono / Color changes only the charts.
+The other backgrounds' code is fetched in an idle
 moment after the intro (not with Save-Data on), and each is built the first
 time it is chosen, or when the pointer rests on its name. A change takes
 1.5 s (950 ms where the canvases are shown instead, see below), and a new
@@ -108,6 +119,344 @@ of points that small or slow screens get, each point carries the light of
 the four it stands for, so a phone's landscape is as bright as a wide
 screen's; and on a tall band Topography's camera looks further down, so
 the land fills it instead of fading into an empty sky.
+
+Flower Field is a meadow at night, and a camera that drifts over it. It
+is drawn after a photograph (wild flowers in a dark hollow, a teal glow
+at its far end), which is not part of the site: its blooms were the
+models for the field's flowers, one kind at a time, and the field's
+colors are read from it. Nothing of it is fetched; the field is drawn
+from numbers (`js/flowers.js`). It is typed, as the others are, but as a
+picture in parts (`PARTS`, `OWN` in `js/ascii.js`):
+
+- **A picture in parts.** The other backgrounds hand the screen ink on
+  nothing: so much light to a cell, struck in the page's one ink from one
+  row of characters. The field hands it a picture in which every spot
+  says what is there: the color it is struck in, and which of the field's
+  own sets of characters it is struck from, four to a set, lightest first
+  (`SETS`). A stem is struck from `.:!|`, or from `.,//` or ``.`\\`` when
+  it leans; a leaf from `(` and `{`, `)` and `}`, `v` and `Y`; a daisy's
+  ray from strokes that run the way the ray points on the screen; a
+  cosmos's broad petal from `.oO0`, with strokes where two petals meet; a
+  star's points from `^`, `v`, `<` and `>`; an anemone's petals from
+  `.wWM`; an aster's rays from `.+x*`; a clock from `.:+*`; a plume from
+  `.'~"`; a button from `.o0@`; a marigold's dome from `.o8&`; an
+  umbel's florets from `.:%#`; a bloom's heart from `.*o@` or `.:%#`.
+  Which of a set's
+  four a cell gets is the part's light there, so a bloom far off, or half
+  hidden, is a point or a small mark, and a close one a heavy figure.
+  Where two parts share a cell, the one later in the list has it: a
+  heart is not lost among its petals, nor a petal behind a stem.
+- **Characters of its own.** The field is typed on a finer grid laid over
+  the page's: 6 px type, 2.25 times as many characters as the page's 9 px
+  has, a character to a cell. On a band 500 px high the nearest ox-eye
+  daisies are some nine characters across, the nearest cosmos thirteen. The
+  page's own grid does not change: the rulers, the name, the cursor and
+  the clearings stay on it.
+  (Of three sizes tried side by side, 9, 7.5 and 6 px, the finest was
+  chosen by eye; `OWN.size`.)
+- **Its own colors.** With **Color** each character is struck in the color
+  of its part: petals, hearts, leaves and stems in the photograph's hues,
+  each set as light as a thin stroke has to be on the dark page to read
+  as that color, and a little more vivid (`TINT`).
+- **Mono has grays and a light of its own** (`MONO` in `js/flowers.js`).
+  The colors' own grays did not do. In them a cosmos's heart was 32 of
+  255 from its petals, an aster's 24 and a marigold's 20; a bloom's two
+  sides were the same gray, so nothing said how it was turned; a bloom
+  behind a stem took the stem's cells; and what stood far off was nearly
+  as strong as what stood near. In Mono, now:
+  - *Every part has a gray of its own.* A part's gray is its color's as an
+    old film would take it, less of its red and more of its blue (`film`),
+    so the yellow and orange kinds are darker than the white ones. A
+    bloom's heart is then set off from its petals: no lighter than half
+    their gray under light petals, a third of the scale lighter in darker
+    ones (`GRAY`). On the dark page a near cosmos's heart is 60 of 255
+    from its petals, a marigold's 66, an ox-eye's 93. Stems are quieter
+    than any bloom's lit side (a third of a white petal's contrast with
+    the paper), leaves quieter again.
+  - *One light, from the left.* It comes from above, to the left and a
+    little behind the camera, and it stays there as the camera turns:
+    nothing in it goes by where the eye is, so a bloom keeps its grays as
+    the view turns, and what moves is only where it stands. A petal is
+    taken to arch, so the petals on the side of the light are lit and
+    those across the bloom are in shade, darker toward their tips; the
+    far side of a bloom is in the bloom's own shade besides; a seed ball
+    or a dome darkens across its width; a hair, which has no face to
+    turn, is lit half round. Petals are darker down in the throat and
+    where one lies under the next; a stem is darker under its own bloom
+    and down among the others. A near bloom's lit side then has 1.3 to
+    2.3 times the contrast with the paper that its far side has, by kind
+    (a button's dome 2.6).
+  - *The character follows the light, the gray the part.* A set's
+    heaviest character is kept for a part in full light, its lighter ones
+    for a part in shade, its point for the dark of a throat (over the
+    petals of near blooms: the heaviest 58%, the next two 16% and 25%,
+    the point hardly ever); and each is struck in the part's own gray
+    under that light. So a heart is a heavy character in a dark gray
+    among light ones, and a petal's turn from the light shows twice, in
+    its characters and in their gray.
+  - *Far off, softer.* Everything draws toward the paper's gray with
+    distance, from 4 m off to 9.5 m, by six tenths at the most, and a
+    bloom's two sides draw together with it: blooms past 8 m have half
+    the contrast with the paper that near ones have. The near flowers
+    keep the whole range.
+  - *Room for what is near.* Where two parts meet in one character's cell
+    the screen gives it to the one later in the field's list, whichever is
+    nearer: a bloom behind a near stem took the stem's cells, so a stem
+    was broken wherever it crossed a clump. In Mono a near stem is given
+    a lane, one character to either side, and a near bloom a ring one
+    character wide about its own outline, in which nothing further off
+    shows (both are drawn into the depth buffer first, a little behind
+    the stem or the bloom, by two programs of their own, which Mono's
+    picture does not wait for). A tall stem in front of a clump then has
+    its stroke in 19 of the 20 rows of characters it crosses, where it
+    had it in 5 of 6; no stem behind a near bloom comes up to its
+    outline; and a bloom in front of blooms whose characters come later
+    keeps nine in ten of the cells it reaches into, where it kept half.
+    The lanes and rings narrow to nothing between 5.5 and 8.5 m off.
+  - *What the pointer brings up has a light of its own.* Its blooms are
+    lit evenly, with no side in shade, and a little lighter than their
+    kind; their room is wider; and they do not soften with distance. So
+    the trail shows against the meadow it crosses, for as long as it
+    stands.
+  - *On either paper.* The grays are struck for the paper they stand on
+    (`PAGE`), and nothing is struck in a gray within a tenth of the
+    paper's. On the gray paper of the light page a white petal in shade
+    would be the paper's own gray, or darker: there, petals and seeds are
+    struck lighter than the paper whatever shade they are in, hearts
+    darker, and stems, leaves and soil darker but quieter.
+
+  **Color** is as it was: none of Mono's numbers is read when the palette
+  is Color, and its picture is the same texel for texel.
+- **Every flower by itself.** Thirteen kinds bloom, each after blooms of
+  the photograph, and three more cover the ground (`SPECIES`). Each is
+  told from the others by more than its color: what its bloom is put
+  together from, how large it is and which way it faces, what its middle
+  is, how high it stands and where its leaves are. They were looked at
+  side by side in **Mono** first, as it then was, where only the
+  characters told.
+
+  | Kind | After the photograph's | What marks it, in characters |
+  |---|---|---|
+  | Cosmos | large white blooms, left and right (one in four of the field's is blush) | The largest: eight broad petals in a shallow bowl, typed `0` with strokes where they meet, about a small tuft `#`. It nods on a tall bare stem that arcs, and is as often seen from the side as from in front; two long thread leaves |
+  | Ox-eye | daisies with large orange discs, at the right | A ring of full strokes, thirteen straps lying flat, about a disc of `@` a third of its width, orange in Color. It faces the light; a straight stem with leaves all the way up |
+  | Spray | sprays of small daisies in the middle | Heads of two or three characters, `+` and `x` about a yellow eye, three to five to a plant on thin stems that spread from one root |
+  | Clock | dandelion heads gone to seed | A round ball of seeds `.:+*`, seen through to its far side, on a straight leafless stem over a rosette of leaves flat on the ground |
+  | Plume | feathery heads low in the middle | A soft cloud, wider than it is high and wider than a clock, of marks `' ~ "`, seen through |
+  | Spider | orange flowers of thin rays | Eleven hairs of unequal length with gaps between them, bent back past flat, and hardly a middle; rust fronds at its foot |
+  | Aster | small flower striped rose among them, and the orange one above it | Sixteen thin rays typed `*` about a pale eye; rose (the photograph's pinkest, which a thin stroke shows as coral), one in three orange |
+  | Star | pointed white flower | Nine points, `^ v < >` and slanting strokes, about a yellow-green eye; low |
+  | Anemone | pale flowers at the very bottom | Seven broad pointed petals typed `w W M` about a yellow-green eye; sage white, three in ten cream; low, over broad leaves |
+  | Marigold | yellow pompons near the ground | A dome of `8 &` with a short fringe of `o`; two in five deeper orange |
+  | Button | smallest yellow heads | A dome `o 0 @` of a few characters |
+  | Umbel | rose head at the top left | A flat plate of florets `% #` with gaps between them, on a tall stem; one in three cream |
+  | Mound | low white clusters in the moss | A cushion of florets `' + *` on the ground |
+  | Grass, fern, leaves | ground cover | Blades, fronds (some orange) and broad leaves, no bloom |
+
+  Most pairs of kinds have none of their characters in common (read
+  back from the picture the field hands the screen, bloom by bloom).
+  The three nearest pairs are a spray and an aster (the same
+  marks, a spray's heads a third the size and several to a plant), an
+  ox-eye and a spider (both strokes: one a full ring about a large disc,
+  the other a few hairs about nothing), and a star and an ox-eye (half
+  of a star is its points). Seven kinds come in a second color as well
+  (`TINT.other`), so that no two plants of a cluster need be alike. The colors are the photograph's
+  own, which has no blue and no strong pink: creams, a sage white, amber
+  and orange, a rose that a thin stroke shows as coral, yellow-green.
+
+  Each flower has its own place, the way its bloom faces, its height and
+  its bloom's size, the lean of its stem, and how far it has grown (one
+  in ten is a bud, one in ten half open). Which flower stands where is
+  worked out from the place's own number, so the field is the same field
+  on every visit.
+- **Planted in clusters.** As in the photograph, the flowers stand in
+  clusters, each of a company of kinds (`COMPANIES`): tall whites (cosmos
+  and ox-eyes), clocks with plumes, embers (orange spiders and
+  marigolds), pinks (asters and umbels), plumes with stars and anemones,
+  sprays of small daisies, golds, a carpet of low mounds and anemones,
+  ferns. A cluster is a ragged ellipse a metre or two across, fullest at
+  its middle; four plots in five of a 1.7 m lattice hold one, and between
+  them the ground is open but for grass, a fern, broad leaves, a lone
+  button. The tall companies keep to the sides of the camera's path, so
+  they pass close by on either hand and stand in front of what is further
+  off; the low ones grow on the path too, so that a narrow band, which
+  sees little to either side of it, has flowers near as well. (Looser
+  and tighter plantings were tried beside this one. In all it holds about
+  as many blooms as the sparse, even planting chosen earlier.)
+
+  A bloom is drawn as a square that faces the eye, in which every spot
+  finds what the eye's ray through it meets (`HEAD`): petals cut out of a
+  cone about the bloom's axis (a daisy's nearly flat, a cosmos's a
+  shallow bowl, a spidery one bent back past flat, a bud's a narrow
+  funnel that opens out), seen from inside or from behind; the heart, a
+  small ball (a marigold's a large one); a clock, a ball of seeds, and a
+  plume the same pressed flat; a button, a dome; an umbel and a mound,
+  domes pressed flat, of florets with gaps between them. So a bloom is
+  seen as it would be from wherever the camera is, at any size, and turns
+  as the camera passes it. Stems and leaves are ribbons along a curve.
+- **Near and far.** Every flower within 6.5 m of the camera shows. Beyond
+  that fewer and fewer do, each coming into sight at its own distance, and
+  a bloom smaller than a character is one mark in its color, so the far
+  field stays a scatter of marks. What is far takes the color of the
+  mist: a band of teal points along the horizon, brightest where the
+  camera is headed, after the glow in the photograph's hollow. Now and
+  then a speck of light drifts in the air. Nothing nearer than 0.4 m is
+  drawn.
+- **The camera.** It stands 2.7 m up and looks 27 degrees down, well
+  above the flowers and back from them, through a lens a little wider
+  than Topography's: the band holds several drifts of flowers from side
+  to side, and its nearest blooms still show their petals. (Four views
+  were tried side by side: the first one, 1.35 m up and 20 degrees down,
+  as someone standing in the meadow would see it; one pulled back to
+  2 m; this one; and a low, wide one with the horizon in the band.) It
+  drifts forward at 0.2 m/s, as Topography's does. Near stems pass
+  quickly and far blooms slowly, because they are where they are. On a
+  band with little room (less than 440 px high, or as narrow as a
+  phone's) it does not pull back as far, down to the first view at
+  280 px, so that the nearest blooms keep their petals (`ROOM`,
+  `CLOSE`). The page's framings are views of the same field: the
+  intro's line is the ground seen from its own level, with nothing
+  grown yet; behind the lists the field is seen from straight above,
+  its blooms face on; behind the contact panel from higher up, part
+  risen. On a tall band (a phone's) it looks further down.
+- **The pointer turns it a little.** About a spot in the middle of the
+  meadow, 9 m ahead, as Topography's camera turns about the middle of its
+  land: toward the pointer's side, one degree with the pointer at a wide
+  band's edge and half a degree on a phone held upright (the owner's
+  numbers; it was six degrees and a step aside before). The camera
+  stands as far to the other side as that takes, 16 cm at the most. So
+  the far field hardly moves, and what is near shifts against it: the
+  nearest blooms by some forty px from one edge to the other on a wide
+  band, a near bloom across the cluster behind it. It neither looks up
+  nor down for the pointer, and never rolls: the horizon stays where it
+  is. It follows the pointer on Topography's own spring (`STEER`): it
+  sets off from rest, is nine tenths of the way in half a second, is
+  carried through a reversal, and comes back to the middle the same way
+  when the pointer leaves. It sets out from a place along its path where
+  the ground is well planted for a good while (`DRIFT.from`).
+- **Flowers come up under the pointer, more the longer it stays.** At
+  once, whatever the camera is still doing: they are placed by the
+  camera as it is in that frame. Each bloom opens where the pointer is
+  on the screen: the flower is rooted as much nearer the camera as its
+  height takes, and its stem comes up to the pointer from below
+  (`GROW.aim`). How many come up goes by how long the pointer has been
+  about the place (`GROW`):
+  - A quick pass leaves a light trail: three flowers to a metre of the
+    pointer's way over the ground, however fast it goes, from one
+    frame's spot to the next, so that a fast sweep leaves no gaps.
+  - A slow pass leaves a fuller one: beside those, up to twelve a second
+    come up where the pointer is, once it has been about the place for a
+    third of a second, fewer before.
+  - Where it stays, a patch fills out in waves, 0.4 s apart: two flowers
+    the moment it arrives, then each wave further out than the one
+    before, from 0.2 m to 0.8 m about the place in two and a half
+    seconds, into the gaps. No bloom is brought up nearer another than
+    their sizes allow, nor on top of a flower that stood there, so each
+    can still be told; when there is no room left the patch is full, a
+    dozen blooms after two seconds and some forty in the end. (Lighter
+    and fuller patches were tried beside this one.)
+
+  The field keeps the time itself, so a patch goes on filling while the
+  pointer sends nothing, and a hand's small movements count as staying.
+  What comes up is of every kind, in runs (`BROUGHT`): a metre or two of
+  a trail is of one kind and the next stretch of another; a patch two
+  seconds old is of three or four, and of more as it fills; and some of
+  the kinds that grow where it is are always among them. So a curve
+  drawn across the meadow reads as a line of blooms, and shows the
+  meadow's variety as it goes. Each takes 0.45 to 0.8 s: a
+  stem out of the soil, in the light green of new growth, then a bud
+  that opens. It stays rooted where it came up. A trail stays about a
+  second and a half after the pointer has left it (the owner's number),
+  and while the pointer rests anywhere on the band it waits: a curve
+  stands while its end fills out, and goes a second and a half after
+  the pointer has moved on. Then it goes back into the soil in about a
+  second, from its oldest end. While the pointer is on the band the
+  camera drifts at a third of its pace, so that a trail stays where it
+  was drawn. A finger held on the band does the same.
+- **A press sends a band of wind.** Through the patch about the press:
+  the flowers seen under the pointer and those within 1.7 m of them,
+  less toward the patch's edge. The band goes down the screen. It
+  reaches the patch's far side (its top, as seen) at once and its near
+  side 0.7 s later (0.7, 1.2 and 1.8 s were tried), and each flower has
+  its own turn. When the band reaches it its stem goes over in 0.13 s,
+  from its root, which stays where it is, bending more and more toward
+  its tip, as far as 57 degrees (a tall stem a little further than a
+  short one, and more slowly back; no two quite the same way). Its
+  bloom follows 0.08 s behind and nods a little further. A tenth of a
+  second later it is let go, and springs back (swinging through upright
+  once or twice) to exactly where it stood. So the upper flowers are
+  lifting back up while the lower ones are still going over: the top
+  third of a patch is three quarters back 0.56 s after the press, when
+  the bottom third is only reaching its furthest. How far a flower
+  leans is worked out from the time since each press alone, so nothing
+  of a gust is kept, and gusts add up: a second press while flowers are
+  still coming back bends them on from where they are, with no reset.
+  Meanwhile the camera is held steady for 0.9 s: it turns no further,
+  and drifts on at a third of its pace.
+- **A change of palette goes as the light would come.** The palette is
+  the field's own to draw. To **Color** the color comes from the glow at
+  the far end of the field toward the camera, things 12 m off first and
+  those at the camera's feet last, a bloom a little ahead of the green
+  about it; to **Mono** it goes back the same way. It takes 0.9 s, and a
+  change overtaken midway turns back from where it is (`LIGHT`).
+- **A project's signature** plants the field anew, with its own mix of
+  the kinds: the flowers that stand go back into the soil and others come
+  up, each in its turn, in about a second.
+- **Loading.** The field is code alone. It, and what types it (four
+  shader programs of its own, four of the screen's, a strip of its
+  characters), are fetched and built when it is first chosen, or when the
+  pointer rests on its name; a visitor who never chooses it pays for none
+  of it, and the other three backgrounds are typed by the very programs
+  they were typed by before. Its own programs come as sets (`sets` in
+  `js/flowers.js`). Color's four hold nothing of Mono: they are what they
+  were before Mono had a light of its own, and are built as fast. Mono's
+  four also draw the change between the palettes. Only the set of the
+  palette the visitor is in is built before the field shows; the other
+  is built in an idle moment after, so that a change of palette finds it
+  ready (pressed sooner, the change starts once it is). The two programs
+  that give near things their room in Mono are built behind Mono's, and
+  its picture is drawn without room until they are there. Chosen cold,
+  with no pointer resting on its name first, the field is ready about
+  two fifths of a second after the press in Color, as it was, and about
+  a third longer in Mono, whose bloom program is larger (Topography in
+  a sixth, Slats in a tenth), and its change starts then.
+  If it cannot be loaded or built, it leaves
+  the choices for that visit, which is announced, and the page stays with
+  (or falls back to) a background that works.
+
+The grid and the page's words stay where they are throughout, and with
+reduced motion nothing moves: the field is one still picture, the pointer
+brings nothing up, a press sends no gust, and a change of palette or of
+background happens at once. The readout's `Z` under the pointer is how
+high the bloom under it stands, in tenths of a metre: it rises as a
+flower grows, and dips in a gust.
+
+The light page is out of reach for now. Where **Dark** and **Light**
+stood are the two palettes, and the page is always the dark one. The
+light page is kept for its return, not removed: its palette
+(`[data-theme="light"]` in `css/main.css`), how its characters are struck
+(`STRIKE.light` in `js/ascii.js`) and the typed change of theme
+(`setTheme` in `js/main.js`). What follows about it describes it as it is
+kept. (The flower field's colors were chosen for the dark page, and
+Color has not been looked at on the light one. Its Mono is struck for
+either paper, and was checked on both: see Mono above.)
+
+The page has two themes, grays only, a paper and three inks each
+(`css/main.css`). The dark one is the reference, and the light one is
+made from it. As the dark page's negative (`#ededed`), the light page gave
+off 85% of the light a white screen does, over nearly all of its area,
+where the dark page gives off 2%: hard on the eyes. So its paper is a
+middle gray (`#a0a0a0`, 35% of white), its ink is the dark page's paper
+(`#121212`), and the band lies on a ground of its own, a shade under the
+paper (`--band`: `#9b9b9b`, the dark page's second ink), so that the
+field reads as set into the page and less of the page is its lightest
+tone. The paper goes no deeper: at that gray, dark type and light type
+are about equally strong, and under it the page would want light ink.
+The two quieter inks keep the contrast they had on the lighter paper
+(5:1 and 2.2:1) against the band, the deepest ground they stand on. On a
+gray this deep that sets them close to the first ink, so a post's charts,
+whose marks are told apart by tone alone, take the ink there at the
+strengths the dark page's second and third inks have over its paper
+(64% and 35%: `blog/no-limit-pokerbot-recap/charts.css`).
 
 The two themes strike the characters differently, so that they read
 alike. Light type on dark paper reads heavier than it is, and dark type
@@ -201,9 +550,12 @@ A change of theme is typed over the whole page (`js/wave.js`). A wave
 spreads from the switch that was pressed, and each cell turns over as it
 passes: up through the characters in the old ink on the old paper, until
 it is nearly all ink, then down through them again in the new ink on the
-new paper. The palette is symmetric (the old ink is the new paper's
-shade), so a cell grows lighter, or darker, a step at a time all the way
-across. Under the wave the browser swaps the old page for the new (a view
+new paper. However full of its light ink, a cell of the dark page stays
+darker than any cell of the light one, so a cell grows lighter, or
+darker, a step at a time all the way across. Where the band's own ground
+shows (the band, as far as a panel open beside it), the cells are struck
+on that ground, as each page has it, and elsewhere on the paper. Under
+the wave the browser swaps the old page for the new (a view
 transition whose opening grows from the switch, its edge always under
 cells that are mid-turn), so both pages are exactly themselves on either
 side. The wave covers the whole screen with every cell on the move, so
@@ -224,7 +576,8 @@ drawn): it ends the change and goes to the control under it.
 The site uses native WebGL, with no iframe, Three.js, React, or package runtime.
 The alternate modes require WebGL 2. Slats additionally requires float
 render targets for its pointer-driven fluid; unsupported modes are removed
-from the cycle for that visit. Waves remains the default/fallback.
+from the cycle for that visit.
+Waves remains the default/fallback.
 
 The verification report and its screenshots (acceptance results, final
 visual settings, resource counts, testing limits, and the measurements the
@@ -390,6 +743,24 @@ else. What keeps that down, and what to keep in mind when changing it:
   what it rests on changes, not on every frame; the pointer's lift and a
   ripple change by a hair a frame for seconds, so their share of the
   bound is rounded up to half a unit, and the answer stands meanwhile.
+- **The flower field.** Its picture is drawn at three quarters of a texel
+  to a CSS px (its finer type asks for that much), some 1,900 flowers at
+  rest, each six ribbons at the most and a square; the flowers are handed to the GPU
+  as sixteen numbers each, and how each stands (grown, swaying, leant by
+  a gust) is worked out there from those and the clock, so a frame costs
+  the page a few uniforms. Which flowers are in reach is worked out again
+  only when the camera has drifted past what was handed over, every few
+  seconds; a stem's lean is worked out only for the gusts that are
+  blowing, and nothing is worked out for a leaf a flower does not have.
+  In a window of 1536 x 696 at 125% it keeps the GPU 23% busy, where
+  Waves keeps it 23% busy, both at 120 frames a second; the page's own
+  work is 41 ms in a second against 36. At 1440 x 800 x2 the typing is
+  four times the pixels: 33%, Waves 25%, still 120 frames a second.
+  Mono, with its light and the two passes that give near things their
+  room, costs what Color does to within two points of the GPU (measured
+  side by side: 30.6% and 31.5% on a day when Waves took 29.9%).
+  Its programs and its strip of characters are built when it is first
+  chosen, so the page starts no heavier than it did.
 - **Scrolling a post.** On a screen between 1 and 1.5 device px to a CSS
   px (Windows at 125%, say) the browser, left to itself, scrolls a
   post's sheet on the main thread, and paints and rasters the whole sheet
@@ -451,6 +822,17 @@ The ports retain their shaders, wave/terrain math, and pointer/click effects,
 with monochrome ink, page-controlled framing, and shared lifecycle integration.
 Micro Slats' OGL wrappers are replaced with native WebGL calls. The upstream
 MIT + Commons Clause notice is retained in `js/LICENSE-react-bits.txt`.
+
+Flower Field is drawn after a photograph of wild flowers at night that
+was supplied as a reference. The photograph is not part of the site: its
+blooms were the models for the field's flowers, and the field's colors
+are read from it. The field's camera (its forward drift, and how its
+lens widens on a tall band) follows Topography's. How its flowers come
+up under the pointer and give way to a gust was judged against motion
+references that were supplied: two screen recordings of growth that
+follows a pointer, and the meadow of Touch Grass
+(https://github.com/MNishaz/Touch-Grass). Nothing of them is part of the
+site.
 
 Some design and composition ideas come from Keita Yamada's Portfolio: https://p5aholic.me/
 The typed (ASCII) backgrounds take their idea from Dragonfly's site: https://dragonfly.com/

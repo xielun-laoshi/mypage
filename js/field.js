@@ -58,8 +58,8 @@ const RIPPLE_LIFE = 3.2;   // s
 const RIPPLE_FADE = 1.25;  // 1/s
 const SIGHT_MARGIN = 1.15;
 
-/* The ink of each theme (main.css --ink); the other backgrounds draw in it too. */
-export const INK = { dark: [0.91, 0.91, 0.91], light: [0.09, 0.09, 0.09] };
+/* The ink of each theme (main.css --ink: #e8e8e8, #121212); the other backgrounds draw in it too. */
+export const INK = { dark: [0.91, 0.91, 0.91], light: [0.0706, 0.0706, 0.0706] };
 
 /* Frames from the browser, unless the page hands out its own (the typed
    screen, js/ascii.js, runs every background's frames in its loop and

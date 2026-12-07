@@ -1,76 +1,172 @@
 /* The charts of blog/no-limit-pokerbot-recap/post.md, linked from its
-   first figure. Drawn in the page's own ink: durrrr in full ink, the bots
-   it is set against in the second and third. Every value is also written
-   out, beside its mark or under Numbers. Every class starts with nl-, so
-   nothing else on the page is touched. */
-.nl-chart { --grid: color-mix(in srgb, var(--ink) 15%, var(--bg)); font-size: var(--read-small); line-height: 1.45; }
-.nl-us { --c: var(--ink); }
-.nl-top { --c: var(--ink-2); }
-.nl-field { --c: var(--ink-3); }
+   first figure. Typed, as the page's frame is: every mark is a character in
+   the frame's own type (Lekton at 9 px, a character to a cell of the band's
+   grid, --cell-w by --cell-h, as main.css sets the rulers), and where it
+   stands says what it plots: a point (a trace's character, a marker, a
+   tick) where its value is; a column or a bar whole cells, never less than
+   one, its value written at its end. Each bot keeps its character in every
+   chart: durrrr `#`, in the full ink; the top ten `o` and the field `+`,
+   both in the second (in Mono they are told apart by their characters
+   alone). A chart of one thing alone strikes it in `#`. Gridlines are rows
+   of dots, axes are rulers with `+` at their ticks, a zero is a line of
+   broken bars, as the panels' edges are. Every value is also written out,
+   beside its mark or under Numbers. Every class starts with nl-, so nothing
+   else on the page is touched. (Written by qa/release/charts/css.mjs.) */
+.nl-chart {
+  --cw: var(--cell-w, 7px);
+  --ch: var(--cell-h, 9px);
+  --tr: var(--typed-track, 2.5px);
+  --dots: "................................................................................................................................................................................................................................................................................................................................";
+  --dash: "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";
+  --run-hash: "################################################################################################################################################################################################################################################################################################################################";
+  --run-ring: "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo";
+  --run-cross: "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++";
+  --run-lt: "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<";
+  --run-gt: ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>";
+  --fill-hash: "###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###\A ###";
+  --fill-ring: "ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo\A ooo";
+  --fill-cross: "+++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++\A +++";
+  --bars: "¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦\A ¦";
+  --colon: ":\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :\A :";
+  font-size: var(--read-small);
+  line-height: 1.45;
+}
+.nl-us { --c: var(--ink); --g: "#"; --run: var(--run-hash); --fill: var(--fill-hash); }
+.nl-top { --c: var(--ink-2); --g: "o"; --run: var(--run-ring); --fill: var(--fill-ring); }
+.nl-field { --c: var(--ink-2); --g: "+"; --run: var(--run-cross); --fill: var(--fill-cross); }
+/* In Color, each is struck in a colour of the meadow's (js/flowers.js):
+   durrrr in the blooms' gold, the top ten in sage, the field in rose; in
+   Mono, in the inks above. (Whose marks are struck in no bot's character,
+   data-who says: durrrr's calls in `<` and `>`, the field's styles in
+   `#`.) */
+[data-palette="color"] .nl-chart { --gold: #e5a719; --sage: #9ca274; --rose: #b17b68; }
+[data-palette="color"] .nl-chart :is(.nl-us, [data-who="durrrr"]) { --c: var(--gold); }
+[data-palette="color"] .nl-chart :is(.nl-top, [data-who="top"]) { --c: var(--sage); }
+[data-palette="color"] .nl-chart :is(.nl-field, [data-who="field"]) { --c: var(--rose); }
+
+/* The frame's type, a character to a cell, each centered in its cell. */
+.nl-key::before, .nl-gl::before, .nl-col::before, .nl-cols::after, .nl-trace > i, .nl-x::before,
+:is(.nl-hands, .nl-ticks)::before, :is(.nl-hands, .nl-ticks) > span::before, .nl-dot::before, .nl-link,
+.nl-track.is-dumb::before, .nl-bar::before, .nl-rows.is-diverging::after {
+  font: var(--typed-weight) 9px / var(--ch) var(--type);
+  letter-spacing: var(--tr);
+  white-space: pre;
+  text-transform: none;
+  text-shadow: var(--typed-firm, none);
+}
+
 .nl-label { font-size: var(--fs-label); line-height: 1.4; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
 .nl-label.is-ink { color: var(--ink); }
-.nl-v { font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.nl-legend { display: flex; flex-wrap: wrap; gap: 0.5em 2em; margin-bottom: 1.6em; }
-.nl-key { display: inline-flex; align-items: center; gap: 0.7em; }
-.nl-key::before { content: ""; flex: none; width: 0.8em; height: 0.8em; border-radius: 2px; background: var(--c); }
-.nl-key.is-line::before { width: 1.6em; height: 2px; border-radius: 1px; }
-.nl-key.is-dot::before { width: 0.75em; height: 0.75em; border-radius: 50%; }
+.nl-v { font-size: var(--fs-label); line-height: 1.4; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nl-legend { display: flex; flex-wrap: wrap; gap: 0.5em 2.4em; margin-bottom: 1.6em; }
+.nl-key { display: inline-flex; align-items: baseline; gap: 0.6em; }
+.nl-key::before { content: var(--g); content: var(--g) / ""; color: var(--c); }
 .nl-axis-title { margin: 0.6em 0 0; text-align: center; }
 
 /* Hover: the mark answers, and a note gives its value first. (Everything
    in a note is also under Numbers.) */
 .nl-tip:hover::after {
-  content: attr(data-tip); position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 0.7em); transform: translateX(-50%);
-  padding: 0.25em 0.6em; white-space: nowrap; pointer-events: none;
-  font-size: var(--fs-label); letter-spacing: 0.04em; text-transform: none; color: var(--ink); background: var(--bg); border: 1px solid var(--ink-3);
+  content: "[ " attr(data-tip) " ]"; position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 0.7em); transform: translateX(-50%);
+  padding: 0.2em 0.1em; white-space: nowrap; pointer-events: none;
+  font: 400 var(--fs-label) / 1.4 var(--type); letter-spacing: 0.04em; text-transform: none; color: var(--ink); background: var(--bg);
 }
-:is(.nl-col, .nl-bar, .nl-dot).nl-tip:hover { outline: 1px solid var(--ink); outline-offset: 1px; }
+:is(.nl-col, .nl-bar).nl-tip:hover { --c: var(--ink); }
+.nl-dot.nl-tip:hover::before { color: var(--bg); background: var(--c); }
 
-/* Columns, one small chart for each, on one scale. */
-.nl-multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 2.2em 2.6em; }
+/* Gridlines: a row of dots, their value at the left. */
+.nl-gl { position: absolute; left: 0; right: 0; bottom: calc(var(--v) / var(--max, 100) * var(--span) * var(--ch)); height: var(--ch); }
+.nl-gl::before { content: var(--dots); content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-gl > span { position: absolute; right: calc(100% + 0.7em); top: 50%; transform: translateY(-50%); font-size: var(--fs-label); line-height: 1; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* An axis below: a ruler, `+` at each label. */
+:is(.nl-hands, .nl-ticks) { position: relative; display: block; height: calc(var(--ch) + 1.7em); }
+:is(.nl-hands, .nl-ticks)::before { content: var(--dash); content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 0; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+:is(.nl-hands, .nl-ticks) > span { --at: calc(var(--x) / var(--of) * (100% - var(--cw))); position: absolute; top: calc(var(--ch) + 0.35em); left: calc(var(--at) + var(--cw) / 2); transform: translateX(-50%); letter-spacing: 0.04em; }
+:is(.nl-hands, .nl-ticks) > span::before { content: "+"; content: "+" / ""; position: absolute; left: 50%; top: calc(-0.35em - var(--ch)); width: var(--cw); margin-left: calc(var(--cw) / -2); padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
+.nl-hands { --of: 160; margin-left: 2.8em; }
+.nl-ticks { --of: 100; margin-left: 3.4em; }
+
+/* 1. Columns, one small chart for each, side by side on one scale: a
+   column is struck in its bot's character, three to a row (fewer where
+   the charts are narrow), a row of the grid for every 2 points. */
+.nl-multiples { display: grid; grid-template-columns: 2.8em repeat(3, minmax(0, 1fr)); gap: 2.2em 1.8em; }
+.nl-multiples > .nl-panel:first-child { grid-column: 1 / 3; padding-left: calc(2.8em + 1.8em); }
+.nl-panel { min-width: 0; container-type: inline-size; --n: 3; }
+@container (max-width: 230px) { .nl-panel > * { --n: 2; } }
+@container (max-width: 150px) { .nl-panel > * { --n: 1; } }
 .nl-panel > .nl-title { display: block; margin-bottom: 1.5em; }
-.nl-cols { position: relative; display: flex; align-items: flex-end; justify-content: space-around; gap: 2px; height: 7.5em; margin-left: 2.8em; border-bottom: 1px solid var(--ink-3); }
-.nl-gl { position: absolute; left: 0; right: 0; bottom: calc(var(--v) / var(--max, 100) * 100%); border-top: 1px solid var(--grid); }
-.nl-gl > span { position: absolute; right: calc(100% + 0.7em); top: 0; transform: translateY(-50%); font-size: var(--fs-label); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.nl-col { position: relative; flex: 0 1 22px; min-width: 5px; height: calc(var(--v) / var(--max) * 100%); background: var(--c); border-radius: 4px 4px 0 0; }
-.nl-col > .nl-v { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 0.3em; }
-.nl-places { display: flex; justify-content: space-around; gap: 2px; margin: 0.5em 0 0 2.8em; }
-.nl-places > span { flex: 0 1 22px; min-width: 5px; text-align: center; }
+.nl-cols { --rows: 15; --span: var(--rows); position: relative; display: flex; align-items: flex-end; justify-content: space-around; height: calc(var(--rows) * var(--ch)); }
+.nl-multiples > .nl-panel + .nl-panel .nl-gl > span { display: none; }
+.nl-cols::after { content: var(--dash); content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-col { position: relative; flex: none; width: calc(var(--n) * var(--cw)); height: max(var(--ch), round(nearest, calc(var(--v) / var(--max) * var(--span) * var(--ch)), var(--ch))); }
+.nl-col::before { content: var(--fill); content: var(--fill) / ""; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+.nl-col > .nl-v { position: absolute; z-index: 2; bottom: 100%; margin-bottom: 0.25em; padding: 0 0.2em; background: var(--bg); }
+.nl-col > .nl-v.is-start { left: -0.2em; }
+.nl-col > .nl-v.is-end { right: -0.2em; }
+@container (max-width: 230px) {
+  .nl-col > .nl-v { bottom: max(var(--ch), round(nearest, calc(var(--top) / var(--max) * var(--span) * var(--ch)), var(--ch))); }
+}
+.nl-places { display: flex; justify-content: space-around; margin-top: calc(var(--ch) + 0.4em); }
+.nl-places > span { flex: none; width: calc(var(--n) * var(--cw)); text-align: center; letter-spacing: 0; }
 
-/* Lines over hands, a hairline that finds the hand under the pointer. */
-.nl-lines { position: relative; height: 13em; margin-left: 2.8em; border-bottom: 1px solid var(--ink-3); }
-.nl-lines > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.nl-lines polyline { fill: none; stroke: var(--c); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.nl-x { position: absolute; top: 0; bottom: 0; left: calc((var(--x) - 5) / 160 * 100%); width: calc(10 / 160 * 100%); }
-.nl-x:hover::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--ink-2); }
+/* 2. Traces over hands: a character every few hands (fewer where the chart
+   is narrow, so they stay a cell or two apart), where its hand and share
+   are; a column of colons finds the hand under the pointer. */
+.nl-lines { --rows: 25; --span: calc(var(--rows) - 1); --max: 100; position: relative; height: calc(var(--rows) * var(--ch)); margin-left: 2.8em; container-type: inline-size; }
+.nl-trace { position: absolute; inset: 0; }
+.nl-trace > i { position: absolute; width: var(--cw); height: var(--ch); left: calc(var(--x) / 160 * (100% - var(--cw))); bottom: calc(var(--y) / var(--max) * var(--span) * var(--ch)); font-style: normal; }
+.nl-trace > i::before { content: var(--g); content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+@container (max-width: 860px) { .nl-trace > .t2 { display: none; } }
+@container (max-width: 430px) { .nl-trace > .t4 { display: none; } }
+.nl-x { position: absolute; top: 0; bottom: 0; left: calc(var(--cw) / 2 + (var(--x) - 5) / 160 * (100% - var(--cw))); width: calc(10 / 160 * (100% - var(--cw))); }
+.nl-x:hover::before { content: var(--colon); content: var(--colon) / ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - var(--cw) / 2); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); }
 .nl-x.nl-tip:hover::after { bottom: auto; top: 0; transform: translate(-50%, -110%); }
 .nl-x.is-late.nl-tip:hover::after { left: auto; right: 50%; transform: translateY(-110%); }
-.nl-hands { position: relative; height: 1.4em; margin: 0.5em 0 0 2.8em; }
-.nl-hands > span { position: absolute; left: calc(var(--x) / 160 * 100%); transform: translateX(-50%); }
 
-/* Rows: a name, a bar on a track, a figure. */
+/* Rows: a name, a mark on a track, a figure. */
 .nl-rows { display: grid; grid-template-columns: max-content minmax(6em, 1fr) max-content; align-items: center; gap: 0.75em 1.2em; }
 .nl-rows.is-two { grid-template-columns: max-content minmax(8em, 1fr); }
 .nl-name { color: var(--ink); }
 .nl-num { text-align: right; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nl-rows > .nl-label.nl-num { color: var(--ink-2); }
-.nl-track { position: relative; height: 0.85em; }
-.nl-zero { position: absolute; top: -0.45em; bottom: -0.45em; left: var(--z); border-left: 1px solid var(--ink-3); }
-.nl-bar { position: absolute; top: 0; bottom: 0; background: var(--c, var(--ink)); }
-.nl-bar.is-pos { left: var(--z); width: calc(var(--w) * 1%); border-radius: 0 4px 4px 0; }
-.nl-bar.is-neg { right: calc(100% - var(--z)); width: calc(var(--w) * 1%); border-radius: 4px 0 0 4px; }
-.nl-bar.is-rank { left: 0; width: calc(var(--w) * 1%); border-radius: 0 4px 4px 0; }
-.nl-bar > .nl-v { position: absolute; top: 50%; left: calc(100% + 0.5em); transform: translateY(-50%); }
+.nl-track { position: relative; height: var(--ch); }
 
-/* Two dots on a line: what was assumed, what was so. */
-.nl-track.is-dumb { margin-left: 3.4em; height: 1.4em; background: repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 22.2222%); } /* a line every 10% on a 0-45% scale */
-.nl-link { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); background: var(--ink-3); }
-.nl-dot { position: absolute; top: 50%; left: calc(var(--x) * 1%); width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--c); box-shadow: 0 0 0 2px var(--bg); }
-.nl-dot > .nl-v { position: absolute; top: 50%; transform: translateY(-50%); }
-.nl-dot.is-left > .nl-v { right: calc(100% + 0.55em); }
-.nl-dot.is-right > .nl-v { left: calc(100% + 0.55em); }
-.nl-ticks { position: relative; display: block; height: 1.4em; margin-left: 3.4em; }
-.nl-ticks > span { position: absolute; left: calc(var(--x) * 1%); transform: translateX(-50%); }
+/* 3. Two marks on a line of dots, in their bots' characters: what durrrr
+   assumed (`#`), what the field bet (`+`), dashes between them. */
+.nl-track.is-dumb { margin-left: 3.4em; }
+.nl-track.is-dumb::before { content: var(--dots); content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-dot, .nl-link { --at-lo: calc(var(--lo) / 100 * (100% - var(--cw))); --at-hi: calc(var(--hi) / 100 * (100% - var(--cw))); }
+.nl-dot { --at: calc(var(--x) / 100 * (100% - var(--cw))); position: absolute; top: 0; left: var(--at); width: var(--cw); height: var(--ch); }
+.nl-dot::before { content: var(--g); content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+.nl-dot > .nl-v { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 0.3em; background: var(--bg); }
+.nl-dot.is-left > .nl-v { right: calc(100% + 0.25em); }
+.nl-dot.is-right > .nl-v { left: calc(100% + 0.25em); }
+.nl-link { position: absolute; top: 0; left: calc(var(--at-lo) + var(--cw)); width: max(0px, calc(var(--at-hi) - var(--at-lo) - var(--cw))); height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
+.nl-link::before { content: var(--dash); content: var(--dash) / ""; }
+
+/* Bars: a run of characters from a start, a cell for every share of the
+   scale, never less than one; the value at its end. */
+.nl-bar { --len: max(var(--cw), round(nearest, calc(var(--w) * 1%), var(--cw))); position: absolute; top: 0; height: var(--ch); width: var(--len); }
+.nl-bar::before { content: var(--run, var(--run-hash)); content: var(--run, var(--run-hash)) / ""; position: absolute; inset: 0; display: flex; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c, var(--ink)); }
+.nl-bar > .nl-v { position: absolute; top: 50%; left: calc(100% + 0.6em); transform: translateY(-50%); }
+.nl-bar.is-rank { left: 0; }
+
+/* 4. Either side of a zero: a line of broken bars down the chart; losses
+   run left from it in `<`, gains right in `>`. Every value stands just
+   right of its bar's right end (a loss's is the zero), with room kept for
+   it at the chart's right. */
+.nl-rows.is-diverging { --zx: round(nearest, var(--z), var(--cw)); position: relative; grid-template-columns: max-content minmax(10em, 1fr); padding-right: 3em; }
+.nl-rows.is-diverging::after { content: var(--bars); content: var(--bars) / ""; position: absolute; grid-column: 2 / 3; grid-row: 2 / span 6; top: calc(var(--ch) / -2); bottom: calc(var(--ch) / -2); left: var(--zx); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
+.nl-sides { position: relative; display: block; }
+.nl-sides > span { position: absolute; top: 0; white-space: nowrap; }
+.nl-sides > span:first-child { right: calc(100% - var(--zx) + 0.6em); }
+.nl-sides > span:last-child { left: calc(var(--zx) + var(--cw) + 0.6em); }
+.nl-rows.is-diverging .nl-sides { --zx: round(nearest, var(--z), var(--cw)); height: 1.4em; }
+.nl-bar.is-pos { --run: var(--run-gt); left: calc(var(--zx) + var(--cw)); }
+.nl-bar.is-neg { --run: var(--run-lt); right: calc(100% - var(--zx)); }
+.nl-bar.is-neg::before { right: calc(var(--tr) / -2); justify-content: flex-end; padding-left: 0; }
+.nl-bar.is-neg > .nl-v { left: calc(100% + var(--cw) + 0.6em); }
+.nl-rows.is-diverging .nl-track { --zx: round(nearest, var(--z), var(--cw)); }
 
 /* Under each chart, its numbers as a table, for any reader who wants them. */
 .nl-data { margin-top: 1.5em; }
