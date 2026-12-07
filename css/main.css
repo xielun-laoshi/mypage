@@ -562,9 +562,12 @@ type-key.is-struck { visibility: inherit; }
   clip-path: inset(0 100% 0 0);
 }
 
+/* (A size under the title scale, near a panel's heading: the name in the
+   masthead is the strongest thing on the page, and a list of titles at
+   full size outweighed it.) */
 .row-title {
   display: block;
-  font: 400 var(--fs-title) / 1.15 var(--type);
+  font: 400 calc(0.72 * var(--fs-title)) / 1.15 var(--type);
   text-wrap: balance;
 }
 
@@ -735,8 +738,11 @@ type-key.is-struck { visibility: inherit; }
 
 .panel-scroll::-webkit-scrollbar { display: none; }
 
+/* (Headings are set in regular weight, as the masthead's name is struck: a
+   stroke of it is one cell wide, and bold was the heaviest ink on the
+   page.) */
 .panel-body h2 {
-  font: 700 var(--fs-heading) / 1.3 var(--type);
+  font: 400 var(--fs-heading) / 1.3 var(--type);
   letter-spacing: 0.01em;
   text-wrap: balance;
 }
@@ -995,7 +1001,7 @@ type-key.is-struck { visibility: inherit; }
   padding-top: var(--post-pad);
   font-size: var(--read);
   overflow-wrap: break-word;
-  counter-reset: figure demo;
+  counter-reset: figure demo section;
 }
 
 .post-body > :where(h2, .post-rail), .post-body > p:is(.post-lead, .post-end), .post-text > * {
@@ -1010,11 +1016,15 @@ type-key.is-struck { visibility: inherit; }
    set as spec lines are, a size that keeps step with the text.) */
 .post .panel-meta, .post-end .panel-link, .post-contents a { font-size: var(--read-small); }
 
-/* (The title is the list's own up to a laptop's window; past that it
-   keeps its proportion to the text, a little over twice its size.) */
+/* The title, typed: the post's words in spaced capitals, as the nav's and
+   the labels' are, so that it reads as the masthead does and wraps as text
+   on a phone. (Its scale is the list's up to a laptop's window; past that
+   it keeps its proportion to the text.) Where the rail stands beside the
+   post, a ruler runs under it, below. */
 .post-body h2 {
-  font: 400 var(--read-title) / 1.15 var(--type);
-  letter-spacing: 0;
+  font: 400 calc(0.8 * var(--read-title)) / 1.35 var(--type);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 /* (The summary and the line that leaves the post are named from the body
@@ -1106,6 +1116,22 @@ type-key.is-struck { visibility: inherit; }
     text-wrap: balance;
   }
 
+  /* (Its ruler, across rail and text. In one column there is none: the
+     specs' own rule follows the title at once.) */
+  .post-body > h2::after {
+    content: "+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";
+    content: "+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------" / "";
+    display: block;
+    height: var(--cell-h);
+    margin-top: 0.7em;
+    overflow: hidden;
+    font: var(--typed-weight) 9px / var(--cell-h) var(--type);
+    letter-spacing: var(--typed-track);
+    text-transform: none;
+    white-space: pre;
+    color: var(--ink-3);
+  }
+
   .post-body > .post-rail { grid-area: 2 / 1 / -1 / 2; align-self: start; max-width: none; margin-inline: 0; }
   .post-rail .panel-meta { margin-top: 0; }
   .post-contents:not([hidden]) { display: block; margin-top: 2.4em; }
@@ -1140,7 +1166,7 @@ type-key.is-struck { visibility: inherit; }
    handed down (the face, the colors). Hence `:not(.demo-stage *)` on
    every rule that would otherwise reach in. */
 .post-text :is(h3, h4, h5):not(.demo-stage *) {
-  font: 700 var(--read-head) / 1.3 var(--type);
+  font: 400 var(--read-head) / 1.3 var(--type);
   letter-spacing: 0.01em;
   text-wrap: balance;
   scroll-margin-top: 1.6em; /* (linked to, it lands clear of the ruler) */
@@ -1153,9 +1179,43 @@ type-key.is-struck { visibility: inherit; }
 .post-text :is(h4, h5):not(.demo-stage *) { margin-top: 2em; font-size: 1em; }
 .post-text :is(h3, h4, h5):not(.demo-stage *) + * { margin-top: 0.8em; }
 
-/* A section's heading carries the mark it was written with, quietly. */
-.post-text h3:not(.demo-stage *)::before { content: "# "; content: "# " / ""; font-weight: 400; color: var(--ink-3); }
-.post-text h4:not(.demo-stage *)::before { content: "## "; content: "## " / ""; font-weight: 400; color: var(--ink-3); }
+/* A section opens on a ruler of its own, `+` at its start, typed in the
+   space above its heading (and a heading linked to lands with its ruler in
+   view, clear of the sheet's). */
+.post-text h3:not(.demo-stage *) { position: relative; scroll-margin-top: calc(2.5em + var(--cell-h)); }
+.post-text h3:not(.demo-stage *)::after {
+  content: "+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";
+  content: "+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------" / "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.9em);
+  height: var(--cell-h);
+  overflow: hidden;
+  font: var(--typed-weight) 9px / var(--cell-h) var(--type);
+  letter-spacing: var(--typed-track);
+  white-space: pre;
+  color: var(--ink-3);
+}
+
+/* A section's heading opens with its number, as the list of sections
+   beside it gives it (02), and a part's with its own within the section
+   (02.1), quietly. (Counted as js/blog.js counts them: a demo's headings
+   are its own.) */
+.post-text h3:not(post-demo *) { counter-increment: section; counter-reset: part; }
+.post-text h4:not(post-demo *) { counter-increment: part; }
+.post-text h3:not(post-demo *)::before {
+  content: counter(section, decimal-leading-zero) "  ";
+  content: counter(section, decimal-leading-zero) "  " / "";
+  white-space: pre;
+  color: var(--ink-3);
+}
+.post-text h4:not(post-demo *)::before {
+  content: counter(section, decimal-leading-zero) "." counter(part) "  ";
+  content: counter(section, decimal-leading-zero) "." counter(part) "  " / "";
+  white-space: pre;
+  color: var(--ink-3);
+}
 
 .post-text a:not(.demo-stage *) {
   text-decoration: underline;
