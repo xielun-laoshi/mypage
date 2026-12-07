@@ -491,7 +491,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 }
 
 .mode { left: var(--edge); }
-.mode[hidden] { display: none; } /* a device with one background has no choice to show */
+.mode[hidden] { display: none; } /* a device that can show none of the backgrounds offered has no choice to show */
 .theme { right: var(--edge); }
 
 /* --------------------------------------------------------------------------
@@ -1663,9 +1663,10 @@ post-demo { display: block; counter-increment: demo; }
      fit (4.2em: three lines of type). */
   .nav { gap: clamp(2px, (var(--line) - var(--gap) - var(--cell-h) / 2 - var(--ov-top) - 4.2em - 8px) / 2, max(0.7em, 12px)); }
 
-  /* Four backgrounds, where the palettes are two: they stand in two
-     columns, in reading order, and so in two rows as the palettes do
-     (four rows would not fit under the axis on a short screen). */
+  /* More backgrounds than the palettes' two (four have been offered):
+     they stand in two columns, in reading order, and so in two rows as
+     the palettes do (four rows would not fit under the axis on a short
+     screen). One offered stands alone in the first. */
   .mode {
     display: grid;
     grid-template-columns: auto auto;

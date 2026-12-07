@@ -2,10 +2,12 @@
    Background — what fills the band between the two lines. It comes in
    four kinds (MODES): the particle field, two adapted from React Bits,
    and a field of flowers. Each is a module whose mount() gives the same
-   small
-   interface, so the page drives whichever is showing the way it drove
-   the field alone. This controller owns the choice: which background
-   shows, the change from one to the next, and the visitor's preferences.
+   small interface, so the page drives whichever is showing the way it
+   drove the field alone. Only the flowers are offered to visitors; the
+   other three are kept, unlisted, for later (`hidden`), and the particle
+   field stands in where the flowers can't run (`fallback`). This
+   controller owns the choice: which background shows, the change from
+   one to the next, and the visitor's preferences.
 
    The band is typed (js/ascii.js): the backgrounds draw small pictures
    out of sight, and one screen sets them in characters on a single grid.
@@ -29,8 +31,13 @@ import { mount as mountField } from "./field.js";
 import { createScreen, RATIO, ownScale, ownCell } from "./ascii.js";
 
 /* In the order the switch lists them. The field ships with the page; the
-   others load the first time they are asked for. `webgl2`: the mode needs
-   WebGL 2, so a device without it doesn't offer the mode. `tone`: how its
+   others load the first time they are asked for. `hidden`: kept, but not
+   offered: it has no place in the switch, is never fetched ahead or built
+   ahead, and a visit that had chosen it opens on the first mode offered.
+   `fallback`: hidden, and shown where no mode offered can run here (no
+   WebGL 2, or the one offered fails); it is never kept as the visitor's
+   choice. `webgl2`: the mode needs WebGL 2, so a device without it
+   doesn't offer the mode. `tone`: how its
    picture's light is typed, [gain, curve, peak, spread] (see source in
    js/ascii.js). Slats' picture is a slat to a character, read at its center.
    `parts`: its picture is one in parts, which says spot by spot what is
@@ -61,9 +68,9 @@ import { createScreen, RATIO, ownScale, ownCell } from "./ascii.js";
    the page's palette, in colour or in its grays, changing over ms; and
    parts, { sets, steps }, if its picture is one in parts. */
 export const MODES = [
-  { id: "waves", label: "Waves", tone: [1, 1.75, 0], load: () => mountField },
-  { id: "slats", label: "Slats", tone: [2.7, 1.5, 0, 0], webgl2: true, load: () => import("./slats.js").then((m) => m.mount) },
-  { id: "topography", label: "Topography", tone: [1.15, 1.05, 1], webgl2: true, load: () => import("./topography.js").then((m) => m.mount) },
+  { id: "waves", label: "Waves", tone: [1, 1.75, 0], hidden: true, fallback: true, load: () => mountField },
+  { id: "slats", label: "Slats", tone: [2.7, 1.5, 0, 0], hidden: true, webgl2: true, load: () => import("./slats.js").then((m) => m.mount) },
+  { id: "topography", label: "Topography", tone: [1.15, 1.05, 1], hidden: true, webgl2: true, load: () => import("./topography.js").then((m) => m.mount) },
   { id: "flowers", label: "Flower Field", tone: [1.1, 1, 0.7], parts: true, webgl2: true, load: () => import("./flowers.js").then((m) => m.mount) },
 ];
 
@@ -90,19 +97,23 @@ function keep(id, key = KEY) {
   try { localStorage.setItem(key, id); } catch { /* not kept */ }
 }
 
-/** Starts the band's background: the one chosen on the last visit, or
-    the field. `canvas` (the page's own) is drawn on by the first one.
+/** Starts the band's background: the one chosen on the last visit, if it
+    is still offered, or the first one offered (or, where none can run,
+    the fallback). `canvas` (the page's own) is drawn on by the first one.
     `onchange` runs when the background asked for takes the screen, and,
-    with that mode as { id, label }, when one turns out not to work here
-    (the choices on offer have changed). `onlayout` gets the typed
-    screen's grid whenever it is laid out (see layout in js/ascii.js). */
+    with that mode as { id, label }, when one offered turns out not to
+    work here (the choices on offer have changed). `onlayout` gets the
+    typed screen's grid whenever it is laid out (see layout in
+    js/ascii.js). */
 export function createBackground(container, { canvas, theme = "dark", still = false, dense = true, onchange = () => {}, onlayout = () => {} } = {}) {
-  const modes = MODES.filter((m) => !m.webgl2 || typeof WebGL2RenderingContext !== "undefined");
+  const runs = (m) => !m.webgl2 || typeof WebGL2RenderingContext !== "undefined";
+  const modes = MODES.filter((m) => !m.hidden && runs(m)); // the ones offered here
+  let fallback = MODES.find((m) => m.fallback && runs(m)); // (until it fails too)
   const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-in-out").trim() || "ease-in-out";
   const framing = { shot: "line", amplitude: 0, opacity: 0, seed: [0, 0] }; // what the page asked for last
   const pointer = { x: 0, y: 0, active: false };
   const saved = recall();
-  let target = modes.some((m) => m.id === saved) ? saved : modes[0]?.id; // the mode asked for
+  let target = modes.some((m) => m.id === saved) ? saved : (modes[0] ?? fallback)?.id; // the mode asked for
   const savedPalette = recall(PALETTE_KEY);
   let palette = PALETTES.includes(savedPalette) ? savedPalette : PALETTES[0];
   let front = null;    // the entry that has the screen, or is fading in to take it
@@ -175,7 +186,7 @@ export function createBackground(container, { canvas, theme = "dark", still = fa
       screen as soon as it has drawn. */
   function update() {
     if (gone || !target) return;
-    const entry = built.get(target) || build(modes.find((m) => m.id === target));
+    const entry = built.get(target) || build(MODES.find((m) => m.id === target));
     if (entry.ready) show(entry);
   }
 
@@ -348,7 +359,10 @@ export function createBackground(container, { canvas, theme = "dark", still = fa
   }
 
   /** A background that can't load, build or draw here is no longer
-      offered; the screen stays with (or goes back to) one that works. */
+      offered; the screen stays with (or goes back to) one that works, or
+      the fallback where none offered does. (Only a choice on offer is
+      kept for the next visit: on another day, or another device, the
+      one that failed may run.) */
   function fail(entry, error) {
     if (gone || entry.gone || entry.failed) return;
     entry.failed = true;
@@ -356,12 +370,13 @@ export function createBackground(container, { canvas, theme = "dark", still = fa
     console.warn(`${mode.label} background unavailable:`, error?.message || error);
     const at = modes.indexOf(mode);
     if (at >= 0) modes.splice(at, 1);
+    if (fallback === mode) fallback = undefined;
     discard(entry);
     if (target === mode.id) {
-      target = front?.mode.id ?? (built.has(before) ? before : modes[0]?.id);
-      if (target) keep(target);
+      target = front?.mode.id ?? (built.has(before) ? before : (modes[0] ?? fallback)?.id);
+      if (modes.some((m) => m.id === target)) keep(target);
     }
-    onchange({ id: mode.id, label: mode.label });
+    if (!mode.hidden) onchange({ id: mode.id, label: mode.label });
     if (!target) return started();
     update();
   }

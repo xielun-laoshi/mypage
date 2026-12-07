@@ -865,11 +865,14 @@ for (const button of paletteButtons) {
 showPalette();
 
 /* --------------------------------------------------------------------------
-   Background: the backgrounds this device can show sit side by side, like
-   the two themes, with the one chosen marked (js/background.js changes
-   between them and keeps the choice for the next visit). A pointer that
-   rests on a choice has it built out of sight, so that pressing it starts
-   the change on that frame.
+   Background: the backgrounds offered that this device can show sit side
+   by side, like the two palettes, with the one chosen marked
+   (js/background.js changes between them and keeps the choice for the
+   next visit). Only one is offered now, the flower field: it stands
+   alone, marked, and names what the band shows. (Where it can't run, the
+   band shows a background that is not offered, and the switch goes.) A
+   pointer that rests on a choice has it built out of sight, so that
+   pressing it starts the change on that frame.
    -------------------------------------------------------------------------- */
 const modeGroup = $(".mode");
 const modeNews = $(".mode-news");
@@ -920,7 +923,7 @@ function showMode(dropped) {
     modeButtons.delete(id);
     if (focused) modeButtons.get(mode)?.focus({ preventScroll: true });
   }
-  modeGroup.hidden = modeButtons.size < 2;
+  modeGroup.hidden = modeButtons.size < 1;
   if (dropped) modeNews.textContent = `The ${dropped.label} background isn't available on this device.`;
 }
 showMode();
