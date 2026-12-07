@@ -71,7 +71,9 @@ export const MODES = [
   { id: "waves", label: "Waves", tone: [1, 1.75, 0], hidden: true, fallback: true, load: () => mountField },
   { id: "slats", label: "Slats", tone: [2.7, 1.5, 0, 0], hidden: true, webgl2: true, load: () => import("./slats.js").then((m) => m.mount) },
   { id: "topography", label: "Topography", tone: [1.15, 1.05, 1], hidden: true, webgl2: true, load: () => import("./topography.js").then((m) => m.mount) },
-  { id: "flowers", label: "Flower Field", tone: [1.1, 1, 0.7], parts: true, webgl2: true, load: () => import("./flowers.js").then((m) => m.mount) },
+  // (The flower field is named in the switch by the bytes of its name in
+  // ASCII, "Flowers" and a closing NUL, as a hex literal.)
+  { id: "flowers", label: "0x466C6F7765727300", tone: [1.1, 1, 0.7], parts: true, webgl2: true, load: () => import("./flowers.js").then((m) => m.mount) },
 ];
 
 /* The page's palettes: in one ink, or with the colours its background

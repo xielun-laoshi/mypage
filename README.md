@@ -42,15 +42,19 @@ The page is one screen with six views, each linkable:
 Back/forward and Escape move between them; ← / → page through projects. On
 touch screens, hold a finger on the field to probe it.
 
-The bottom-left corner offers **Waves** (the particle field), **Slats**,
-**Topography** and **Flower Field** side by side, the chosen
-one marked; on a phone held upright they stand in two columns. The choice
-is saved in `localStorage` (key `background`); blocked storage or an unknown
-value falls back to Waves. The bottom-right corner offers the two
-palettes, **Mono** and **Color**, marked the same way and saved apart from
-the background (key `palette`; Color for a new visitor): the page in one
-ink, or with the colors its background has. Only the flower field has
-any, so with the other three the switch moves its mark and nothing else.
+The bottom-left corner names the background, **0x466C6F7765727300** (the
+flower field, by the bytes of "Flowers" and a closing NUL in ASCII),
+marked as chosen: it is the only one offered. **Waves** (the particle
+field), **Slats** and **Topography** are kept in the code but not offered
+(`hidden` in `js/background.js`); Waves stands in where the flower field
+can't run (no WebGL 2, or it fails to load), and the switch then goes. The
+choice is saved in `localStorage` (key `background`); blocked storage, an
+unknown value or one no longer offered opens the flower field, and what was
+saved is left as it was. The bottom-right corner offers the two palettes,
+**Mono** and **Color**, marked the same way and saved apart from the
+background (key `palette`; Color for a new visitor): the page in one ink,
+or with the flower field's colors, which a post's charts take too. Waves
+has none, so where it stands in, Mono / Color changes only the charts.
 The other backgrounds' code is fetched in an idle
 moment after the intro (not with Save-Data on), and each is built the first
 time it is chosen, or when the pointer rests on its name. A change takes

@@ -492,6 +492,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 .mode { left: var(--edge); }
 .mode[hidden] { display: none; } /* a device that can show none of the backgrounds offered has no choice to show */
+/* (The flower field's name is a hex literal, js/background.js: set as
+   written. The capitals above reach a button in some browsers, not in
+   Chrome, and would make its 0x an 0X.) */
+.mode button[data-mode="flowers"] { text-transform: none; }
 .theme { right: var(--edge); }
 
 /* --------------------------------------------------------------------------
