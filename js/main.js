@@ -854,6 +854,8 @@ const paletteButtons = $$("[data-palette-set]");
 
 function showPalette() {
   for (const b of paletteButtons) b.setAttribute("aria-pressed", String(b.dataset.paletteSet === field.palette));
+  // (Named on the page too: a post's charts take the flowers' colors in Color.)
+  document.documentElement.dataset.palette = field.palette;
 }
 
 for (const button of paletteButtons) {

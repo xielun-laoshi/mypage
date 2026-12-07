@@ -3,7 +3,11 @@
    bets gave, from the hands shown down when they were called. It keeps the
    contract a post's demo keeps with the page (js/blog.js): it fills its
    stage, draws only on a change (nothing moves on its own), takes its
-   colors from the page's ink, and lets go of its listeners when put away. */
+   colors from the page's ink, and lets go of its listeners when put away.
+   Its bars are typed as the post's charts are (charts.css): a character to a
+   cell of the frame's grid, durrrr's model in `#`, the field's in `+`, on a
+   line of dots (in Color, in the meadow's gold and rose); the price, a line
+   of broken bars; the scale, a ruler. */
 
 // A hand's strength: the share of random two-card hands it beats (0 to 1).
 // The bins it is counted in, and what bettors held in them, by street and
@@ -95,29 +99,41 @@ function field(strength, street, size) {
 }
 
 const pct = (x) => `${Math.round(100 * x)}%`;
+const run = (c, n = 320) => `"${c.repeat(n)}"`; // (a CSS string: a long run of one character)
 
 export default function mount(stage, demo) {
   stage.innerHTML = `
     <style>
-      .cf { --cf-grid: color-mix(in srgb, var(--ink) 15%, var(--bg)); container-type: inline-size; }
+      .cf { --cw: var(--cell-w, 7px); --ch: var(--cell-h, 9px); --tr: var(--typed-track, 2.5px); container-type: inline-size; }
       .cf-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; }
       .cf-pick > span { margin-right: 0.6em; color: var(--ink-2); }
       .cf-pick button[aria-pressed="false"] { color: var(--ink-2); }
       .cf-pick button[aria-pressed="true"] { color: var(--ink); }
       .cf-bars { display: grid; grid-template-columns: max-content minmax(6em, 1fr) max-content; align-items: center; gap: 1em 1.2em; margin-top: 1.8em; }
       .cf-name { color: var(--ink-2); }
-      .cf-track { position: relative; height: 0.9em; background: var(--cf-grid); }
-      .cf-fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; }
-      .cf-fill.is-model { background: var(--ink-2); }
-      .cf-fill.is-field { background: var(--ink); }
-      /* (Told apart by tone, as the post's charts are: on the light page, see charts.css.) */
-      @supports (color: color-mix(in srgb, red 50%, blue)) {
-        [data-theme="light"] .cf-fill.is-model { background: color-mix(in srgb, var(--ink) 64%, var(--bg)); }
+      /* The frame's type, a character to a cell. */
+      .cf-track::before, .cf-fill::before, .cf-price::before, .cf-axis::before, .cf-axis > span::before {
+        font: var(--typed-weight) 9px / var(--ch) var(--type); letter-spacing: var(--tr); white-space: pre; text-transform: none; text-shadow: var(--typed-firm, none);
       }
-      .cf-price { position: absolute; top: -0.45em; bottom: -0.45em; border-left: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--bg); }
+      .cf-track { position: relative; height: var(--ch); }
+      .cf-track::before { content: ${run(".")}; content: ${run(".")} / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+      /* A value v (0 to 100) is the cell v% of the way from the first cell to
+         the last, as on the ruler below; a bar runs from the first cell to
+         its value's. */
+      .cf-fill { position: absolute; top: 0; left: 0; height: var(--ch); width: calc(round(nearest, calc(var(--w, 0) / 100 * (100% - var(--cw))), var(--cw)) + var(--cw)); overflow: hidden; background: var(--bg); }
+      .cf-fill::before { content: var(--run); content: var(--run) / ""; position: absolute; inset: 0; padding-left: calc(var(--tr) / 2); color: var(--c); }
+      .cf-fill.is-model { --run: ${run("#")}; --c: var(--ink); }
+      .cf-fill.is-field { --run: ${run("+")}; --c: var(--ink-2); }
+      .cf-price { position: absolute; top: calc(var(--ch) * -1); left: round(nearest, calc(var(--p, 0) / 100 * (100% - var(--cw))), var(--cw)); width: var(--cw); height: calc(var(--ch) * 3); }
+      .cf-price::before { content: "¦\\A¦\\A¦"; content: "¦\\A¦\\A¦" / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--ink); background: var(--bg); }
+      /* (In Color, in the meadow's colours, as the post's charts are.) */
+      [data-palette="color"] .cf-fill.is-model { --c: #e5a719; }
+      [data-palette="color"] .cf-fill.is-field { --c: #b17b68; }
       .cf-num { text-align: right; font-variant-numeric: tabular-nums; }
-      .cf-axis { grid-column: 2; position: relative; height: 1.3em; color: var(--ink-2); }
-      .cf-axis > span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+      .cf-axis { grid-column: 2; position: relative; display: block; height: calc(var(--ch) + 1.6em); color: var(--ink-2); }
+      .cf-axis::before { content: ${run("-")}; content: ${run("-")} / ""; position: absolute; left: 0; right: 0; top: 0; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+      .cf-axis > span { --at: round(nearest, calc(var(--x) / 100 * (100% - var(--cw))), var(--cw)); position: absolute; top: calc(var(--ch) + 0.35em); left: calc(var(--at) + var(--cw) / 2); transform: translateX(-50%); white-space: nowrap; }
+      .cf-axis > span::before { content: "+"; content: "+" / ""; position: absolute; left: 50%; top: calc(-0.35em - var(--ch)); width: var(--cw); margin-left: calc(var(--cw) / -2); padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
       .cf-lines { margin-top: 1.4em; }
       .cf-lines p { margin: 0.35em 0 0; }
       .cf-lines .cf-quiet { color: var(--ink-2); }
@@ -173,7 +189,7 @@ export default function mount(stage, demo) {
   slider.addEventListener("input", () => { state.strength = Number(slider.value) / 100; render(); }, { signal });
 
   const axis = stage.querySelector(".cf-axis");
-  axis.innerHTML = [0, 25, 50, 75, 100].map((x) => `<span style="left:${x}%">${x}%</span>`).join("");
+  axis.innerHTML = [0, 25, 50, 75, 100].map((x) => `<span style="--x:${x}">${x}%</span>`).join("");
 
   function render() {
     const { street, size, strength } = state;
@@ -181,9 +197,9 @@ export default function mount(stage, demo) {
     stage.querySelector(".cf-strength").textContent = pct(strength);
     const m = model(strength, street, size);
     const f = field(strength, street, size);
-    stage.querySelector(".is-model").style.width = `${100 * m.ahead}%`;
-    stage.querySelector(".is-field").style.width = `${100 * f}%`;
-    for (const tick of stage.querySelectorAll(".cf-price")) tick.style.left = `${100 * m.price}%`;
+    stage.querySelector(".is-model").style.setProperty("--w", (100 * m.ahead).toFixed(2));
+    stage.querySelector(".is-field").style.setProperty("--w", (100 * f).toFixed(2));
+    for (const tick of stage.querySelectorAll(".cf-price")) tick.style.setProperty("--p", (100 * m.price).toFixed(2));
     out("model").textContent = `ahead ${pct(m.ahead)}`;
     out("field").textContent = `ahead ${pct(f)}`;
 
