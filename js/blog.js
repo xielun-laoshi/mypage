@@ -41,9 +41,11 @@
    `demo` says what the page knows:
      demo.running     whether to draw: the sheet is open and the demo in view
      demo.theme       "dark" or "light" (or style with var(--ink), var(--bg))
-     demo.reduced     the reader asked for less motion: show a still state
      demo.width, demo.height   the stage, in CSS px
      demo.watch(fn)   fn(demo) runs whenever any of those change
+     demo.reduced     the reader asked for less motion: show a still state
+                      (as asked when the demo is made; it is made afresh
+                      each time its sheet opens)
      demo.signal      aborts when the demo is put away: pass it to
                       addEventListener, or listen for "abort" to stop
    and mount may return a function that cleans up. A demo is put away when
@@ -52,9 +54,12 @@
    stage lets a finger scroll the sheet, and Escape still closes it).
    ========================================================================== */
 
+import { edge } from "./frame.js";
+
 const FOLDER = "blog/";  // the posts' folders, from the page
 const WORDS_A_MINUTE = 220;
 const pad = (n) => String(n).padStart(2, "0");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"); // (read where it is used: it follows the setting)
 
 /* The list of posts is read here, and what is wrong with it stays here.
    blog/posts.js is written by hand, with every post: a slip in it (a
@@ -166,7 +171,7 @@ class PostDemo extends HTMLElement {
       this.demo = {
         signal,
         running: !!this.open && !!this.seen,
-        reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        reduced: calm.matches,
         get theme() { return document.body.dataset.theme || "dark"; },
         get width() { return stage.clientWidth; },
         get height() { return stage.clientHeight; },
@@ -286,7 +291,7 @@ export function createBlog(into, { column = (x) => x } = {}) {
       // reader moves on by hand: the last of them can't come up to the
       // top of the sheet, and would never be marked by where it is.)
       post.held = post.sections.find((section) => section.heading === place) || null;
-      place.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      place.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
       if (!place.hasAttribute("tabindex")) place.tabIndex = -1;
       place.focus({ preventScroll: true });
       post.follow();
@@ -339,8 +344,8 @@ export function createBlog(into, { column = (x) => x } = {}) {
       const room = scroller.scrollHeight - scroller.clientHeight;
       el.classList.toggle("is-long", room > 8);
       if (room <= 8) return;
-      const edge = Math.min(Math.max(0.026 * innerWidth, 16), 72); // (--edge, main.css)
-      caret.style.transform = `translateX(${column(edge + (scroller.scrollTop / room) * (innerWidth - 2 * edge))}px)`;
+      const side = edge(); // (--edge, main.css)
+      caret.style.transform = `translateX(${column(side + (scroller.scrollTop / room) * (innerWidth - 2 * side))}px)`;
     };
 
     post.keep = () => {

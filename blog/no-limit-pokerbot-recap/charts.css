@@ -60,7 +60,7 @@
 .nl-v { font-size: var(--fs-label); line-height: 1.4; letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nl-legend { display: flex; flex-wrap: wrap; gap: 0.5em 2.4em; margin-bottom: 1.6em; }
 .nl-key { display: inline-flex; align-items: baseline; gap: 0.6em; }
-.nl-key::before { content: var(--g); content: var(--g) / ""; color: var(--c); }
+.nl-key::before { content: var(--g) / ""; color: var(--c); }
 .nl-axis-title { margin: 0.6em 0 0; text-align: center; }
 
 /* Hover: the mark answers, and a note gives its value first. (Everything
@@ -75,12 +75,12 @@
 
 /* Gridlines: a row of dots, their value at the left. */
 .nl-gl { position: absolute; left: 0; right: 0; bottom: calc(var(--v) / var(--max, 100) * var(--span) * var(--ch)); height: var(--ch); }
-.nl-gl::before { content: var(--dots); content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-gl::before { content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
 .nl-gl > span { position: absolute; right: calc(100% + 0.7em); top: 50%; transform: translateY(-50%); font-size: var(--fs-label); line-height: 1; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* An axis below: a ruler, `+` at each label. */
 :is(.nl-hands, .nl-ticks) { position: relative; display: block; height: calc(var(--ch) + 1.7em); }
-:is(.nl-hands, .nl-ticks)::before { content: var(--dash); content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 0; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+:is(.nl-hands, .nl-ticks)::before { content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 0; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
 :is(.nl-hands, .nl-ticks) > span { --at: calc(var(--x) / var(--of) * (100% - var(--cw))); position: absolute; top: calc(var(--ch) + 0.35em); left: calc(var(--at) + var(--cw) / 2); transform: translateX(-50%); letter-spacing: 0.04em; }
 :is(.nl-hands, .nl-ticks) > span::before { content: "+"; content: "+" / ""; position: absolute; left: 50%; top: calc(-0.35em - var(--ch)); width: var(--cw); margin-left: calc(var(--cw) / -2); padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
 .nl-hands { --of: 160; margin-left: 2.8em; }
@@ -97,9 +97,9 @@
 .nl-panel > .nl-title { display: block; margin-bottom: 1.5em; }
 .nl-cols { --rows: 15; --span: var(--rows); position: relative; display: flex; align-items: flex-end; justify-content: space-around; height: calc(var(--rows) * var(--ch)); }
 .nl-multiples > .nl-panel + .nl-panel .nl-gl > span { display: none; }
-.nl-cols::after { content: var(--dash); content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-cols::after { content: var(--dash) / ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
 .nl-col { position: relative; flex: none; width: calc(var(--n) * var(--cw)); height: max(var(--ch), round(nearest, calc(var(--v) / var(--max) * var(--span) * var(--ch)), var(--ch))); }
-.nl-col::before { content: var(--fill); content: var(--fill) / ""; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+.nl-col::before { content: var(--fill) / ""; position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
 .nl-col > .nl-v { position: absolute; z-index: 2; bottom: 100%; margin-bottom: 0.25em; padding: 0 0.2em; background: var(--bg); }
 .nl-col > .nl-v.is-start { left: -0.2em; }
 .nl-col > .nl-v.is-end { right: -0.2em; }
@@ -115,11 +115,11 @@
 .nl-lines { --rows: 25; --span: calc(var(--rows) - 1); --max: 100; position: relative; height: calc(var(--rows) * var(--ch)); margin-left: 2.8em; container-type: inline-size; }
 .nl-trace { position: absolute; inset: 0; }
 .nl-trace > i { position: absolute; width: var(--cw); height: var(--ch); left: calc(var(--x) / 160 * (100% - var(--cw))); bottom: calc(var(--y) / var(--max) * var(--span) * var(--ch)); font-style: normal; }
-.nl-trace > i::before { content: var(--g); content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+.nl-trace > i::before { content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
 @container (max-width: 860px) { .nl-trace > .t2 { display: none; } }
 @container (max-width: 430px) { .nl-trace > .t4 { display: none; } }
 .nl-x { position: absolute; top: 0; bottom: 0; left: calc(var(--cw) / 2 + (var(--x) - 5) / 160 * (100% - var(--cw))); width: calc(10 / 160 * (100% - var(--cw))); }
-.nl-x:hover::before { content: var(--colon); content: var(--colon) / ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - var(--cw) / 2); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); }
+.nl-x:hover::before { content: var(--colon) / ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - var(--cw) / 2); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); }
 .nl-x.nl-tip:hover::after { bottom: auto; top: 0; transform: translate(-50%, -110%); }
 .nl-x.is-late.nl-tip:hover::after { left: auto; right: 50%; transform: translateY(-110%); }
 
@@ -134,20 +134,20 @@
 /* 3. Two marks on a line of dots, in their bots' characters: what durrrr
    assumed (`#`), what the field bet (`+`), dashes between them. */
 .nl-track.is-dumb { margin-left: 3.4em; }
-.nl-track.is-dumb::before { content: var(--dots); content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
-.nl-dot, .nl-link { --at-lo: calc(var(--lo) / 100 * (100% - var(--cw))); --at-hi: calc(var(--hi) / 100 * (100% - var(--cw))); }
+.nl-track.is-dumb::before { content: var(--dots) / ""; position: absolute; inset: 0; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-3); }
+.nl-link { --at-lo: calc(var(--lo) / 100 * (100% - var(--cw))); --at-hi: calc(var(--hi) / 100 * (100% - var(--cw))); }
 .nl-dot { --at: calc(var(--x) / 100 * (100% - var(--cw))); position: absolute; top: 0; left: var(--at); width: var(--cw); height: var(--ch); }
-.nl-dot::before { content: var(--g); content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
+.nl-dot::before { content: var(--g) / ""; display: block; padding-left: calc(var(--tr) / 2); color: var(--c); background: var(--bg); }
 .nl-dot > .nl-v { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 0.3em; background: var(--bg); }
 .nl-dot.is-left > .nl-v { right: calc(100% + 0.25em); }
 .nl-dot.is-right > .nl-v { left: calc(100% + 0.25em); }
 .nl-link { position: absolute; top: 0; left: calc(var(--at-lo) + var(--cw)); width: max(0px, calc(var(--at-hi) - var(--at-lo) - var(--cw))); height: var(--ch); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
-.nl-link::before { content: var(--dash); content: var(--dash) / ""; }
+.nl-link::before { content: var(--dash) / ""; }
 
 /* Bars: a run of characters from a start, a cell for every share of the
    scale, never less than one; the value at its end. */
 .nl-bar { --len: max(var(--cw), round(nearest, calc(var(--w) * 1%), var(--cw))); position: absolute; top: 0; height: var(--ch); width: var(--len); }
-.nl-bar::before { content: var(--run, var(--run-hash)); content: var(--run, var(--run-hash)) / ""; position: absolute; inset: 0; display: flex; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c, var(--ink)); }
+.nl-bar::before { content: var(--run, var(--run-hash)) / ""; position: absolute; inset: 0; display: flex; overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--c, var(--ink)); }
 .nl-bar > .nl-v { position: absolute; top: 50%; left: calc(100% + 0.6em); transform: translateY(-50%); }
 .nl-bar.is-rank { left: 0; }
 
@@ -156,17 +156,16 @@
    right of its bar's right end (a loss's is the zero), with room kept for
    it at the chart's right. */
 .nl-rows.is-diverging { --zx: round(nearest, var(--z), var(--cw)); position: relative; grid-template-columns: max-content minmax(10em, 1fr); padding-right: 3em; }
-.nl-rows.is-diverging::after { content: var(--bars); content: var(--bars) / ""; position: absolute; grid-column: 2 / 3; grid-row: 2 / span 6; top: calc(var(--ch) / -2); bottom: calc(var(--ch) / -2); left: var(--zx); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
+.nl-rows.is-diverging::after { content: var(--bars) / ""; position: absolute; grid-column: 2 / 3; grid-row: 2 / span 6; top: calc(var(--ch) / -2); bottom: calc(var(--ch) / -2); left: var(--zx); width: var(--cw); overflow: hidden; padding-left: calc(var(--tr) / 2); color: var(--ink-2); background: var(--bg); }
 .nl-sides { position: relative; display: block; }
 .nl-sides > span { position: absolute; top: 0; white-space: nowrap; }
 .nl-sides > span:first-child { right: calc(100% - var(--zx) + 0.6em); }
 .nl-sides > span:last-child { left: calc(var(--zx) + var(--cw) + 0.6em); }
-.nl-rows.is-diverging .nl-sides { --zx: round(nearest, var(--z), var(--cw)); height: 1.4em; }
+.nl-rows.is-diverging .nl-sides { height: 1.4em; }
 .nl-bar.is-pos { --run: var(--run-gt); left: calc(var(--zx) + var(--cw)); }
 .nl-bar.is-neg { --run: var(--run-lt); right: calc(100% - var(--zx)); }
 .nl-bar.is-neg::before { right: calc(var(--tr) / -2); justify-content: flex-end; padding-left: 0; }
 .nl-bar.is-neg > .nl-v { left: calc(100% + var(--cw) + 0.6em); }
-.nl-rows.is-diverging .nl-track { --zx: round(nearest, var(--z), var(--cw)); }
 
 /* Under each chart, its numbers as a table, for any reader who wants them. */
 .nl-data { margin-top: 1.5em; }

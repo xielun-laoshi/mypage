@@ -121,7 +121,7 @@ export default function mount(stage, demo) {
          the last, as on the ruler below; a bar runs from the first cell to
          its value's. */
       .cf-fill { position: absolute; top: 0; left: 0; height: var(--ch); width: calc(round(nearest, calc(var(--w, 0) / 100 * (100% - var(--cw))), var(--cw)) + var(--cw)); overflow: hidden; background: var(--bg); }
-      .cf-fill::before { content: var(--run); content: var(--run) / ""; position: absolute; inset: 0; padding-left: calc(var(--tr) / 2); color: var(--c); }
+      .cf-fill::before { content: var(--run) / ""; position: absolute; inset: 0; padding-left: calc(var(--tr) / 2); color: var(--c); }
       .cf-fill.is-model { --run: ${run("#")}; --c: var(--ink); }
       .cf-fill.is-field { --run: ${run("+")}; --c: var(--ink-2); }
       .cf-price { position: absolute; top: calc(var(--ch) * -1); left: round(nearest, calc(var(--p, 0) / 100 * (100% - var(--cw))), var(--cw)); width: var(--cw); height: calc(var(--ch) * 3); }

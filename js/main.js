@@ -21,7 +21,11 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pad = (n) => String(n).padStart(2, "0");
 
 const body = document.body;
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const band = $(".band");
+// Reduced motion: `still` as the page loads (the modules are made with
+// it), `calm` as it is now (see blinkOn).
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const still = calm.matches;
 
 /* The field's framing for each view (see SHOTS in field.js). On its own
    the band stands out; where words lie over it (the project list, a
@@ -39,15 +43,15 @@ const sceneOf = ({ base, overlay }) => (overlay === "contact" ? "contact" : over
 
 /* The frame, typed on the band's grid of characters (js/frame.js): the
    rulers, their carets and the name. Then the field: the band's
-   background, the particle field or the one the visitor chose last
-   (js/background.js), which lays that grid out. Where the page's words lie
+   background, the flower field (the particle field where it can't run:
+   js/background.js), which lays that grid out. Where the page's words lie
    over the band (the caption, the readout, the project row under the
    pointer), its characters make way for them, around the letters
    themselves (js/clearing.js). */
 const frame = typeFrame({ still });
 let makeWay = () => {}; // (the screen's, once the background is there: the grid is laid out while it is made)
-const clearing = createClearing({ band: $(".band"), still, apply: (goal, how) => makeWay(goal, how) });
-const field = createBackground($(".band"), {
+const clearing = createClearing({ band, still, apply: (goal, how) => makeWay(goal, how) });
+const field = createBackground(band, {
   canvas: $(".field"),
   theme: body.dataset.theme,
   still,
@@ -338,6 +342,9 @@ function swapPanels(from, to, back = false) {
   if (from === to) return;
   wipe.finish(); // a change still under way lands first
   const focusInside = from && from.contains(document.activeElement);
+  // A sheet that gives way to a side panel (a step back through history
+  // can ask for it) is taken off it: the panel is there beneath, at once.
+  const beneath = !!from && !!to && isSheet(from) && !isSheet(to);
   if (from) {
     from.classList.remove("is-open");
     from.classList.add("is-leaving"); // in sight until the next one covers it, or the wave has taken it
@@ -359,17 +366,18 @@ function swapPanels(from, to, back = false) {
     }
   }
   if (to) {
+    // (Veiled in the same change as it opens, unless it is there beneath
+    // at once: its styles are worked out once, as its heading takes the
+    // focus.)
+    to.classList.add("is-open");
+    if (!beneath) to.classList.add("is-veiled");
+    if (!body.classList.contains("intro")) $("h2", to).focus({ preventScroll: true });
     // A panel opens at its top, and so does a post opened from the list.
     // A post come back to through the history (Back, Forward) is found
     // where the reader left it, as a page is.
     const scroller = $(".panel-scroll", to);
     if ((fresh || !postOf(to)) && scrolled.delete(scroller)) scroller.scrollTo(0, 0);
-    to.classList.add("is-open");
-    if (!body.classList.contains("intro")) $("h2", to).focus({ preventScroll: true });
   }
-  // A sheet that gives way to a side panel (a step back through history
-  // can ask for it) is taken off it: the panel is there beneath, at once.
-  const beneath = !!from && !!to && isSheet(from) && !isSheet(to);
   if (!to || beneath) {
     const sheet = isSheet(from);
     wipeCanvas.classList.toggle("over", sheet); // (a sheet covers the frame: the wave goes over it)
@@ -389,7 +397,6 @@ function swapPanels(from, to, back = false) {
   }
   const sheet = isSheet(to);
   wipeCanvas.classList.toggle("over", sheet);
-  to.classList.add("is-veiled");
   wipe.start({
     rect: to.getBoundingClientRect(),
     mode: "fill",
@@ -473,21 +480,21 @@ blog.onset = (post) => {
    -------------------------------------------------------------------------- */
 
 /** The field's framing for a view (with the project previewed in the list,
-    if any), and the project whose signature it shows. */
-function framingOf(view, preview = null) {
+    if any): its scene, with the signature of the project it shows. */
+function framingOf(view, previewed = null) {
   const scene = sceneOf(view);
-  const signal = entryOf(view) || (listOf(view.base) ? preview : null);
+  const signal = entryOf(view) || (listOf(view.base) ? previewed : null);
   let { opacity, contrast } = SCENES[scene];
   if (scene === "projects" && signal) opacity = 0.55; // previewing a signature
   if (scene === "contact" && view.base !== "home") {
     opacity = 0.15; // keep the list legible
     contrast = 0.5;
   }
-  return { scene, signal, framing: { ...SCENES[scene], opacity, contrast, seed: signal ? signal.seed : AMBIENT } };
+  return { ...SCENES[scene], opacity, contrast, seed: signal ? signal.seed : AMBIENT };
 }
 
 function updateField() {
-  field.set(framingOf(state, hovered).framing);
+  field.set(framingOf(state, hovered));
 }
 
 // Between rows the preview clears, after a beat so that moving from one row
@@ -561,12 +568,14 @@ function clearRow(entry) {
    carets ride the two axes, and the readout reports where it is and the
    surface height under it. Clicking or tapping sends a ripple through it.
    -------------------------------------------------------------------------- */
-const band = $(".band");
 const readout = $(".readout").firstChild; // its text
 const carets = $$(".caret");
 
 // Geometry is measured when it changes (never per frame): the band, and
-// the width every panel shares.
+// the width every panel shares. (The band can move and keep its size: a
+// window made a little taller or shorter keeps the band a whole count of
+// rows (js/frame.js), and moves it. The contact panel, as tall as the
+// window, changes size then, and the band is measured with it.)
 let bandRect = band.getBoundingClientRect();
 let panelWidth = 0;
 const measure = new ResizeObserver(() => {
@@ -963,7 +972,6 @@ let captioned = false; // the caption is on the page (typed in, or on its way)
    (asked each time, as it was of the animation: it stops the moment
    motion is turned down, and goes on when it is turned up again). */
 const BLINK = { wait: 500, half: 550 };
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let blinkFrom = null; // when the cursor's first period starts (page time), while it waits
 let blinkTimer = 0;
 
@@ -1047,7 +1055,7 @@ async function intro() {
   // for the animations starts them now, so the lines part even when a skip
   // ends the intro in this same task.)
   const parting = $(".axis-top").getAnimations?.().find((a) => a.transitionProperty === "translate");
-  field.set(framingOf(route).framing, { along: parting });
+  field.set(framingOf(route), { along: parting });
   await pause(640);
   listening.abort();
   finish();
@@ -1063,11 +1071,15 @@ async function intro() {
   if (route.base === "home") typeCaption(name + 120);
 }
 
-// Once the page has settled, the other backgrounds' code is fetched in an
-// idle moment, so that the first switch doesn't wait on the network (not
-// for visitors who asked their browser to save data); after it, in the next,
-// the panels' characters are struck ahead of their first change.
+// Once the page has settled, in idle moments: the code of any other
+// background offered is fetched, so that a first switch doesn't wait on
+// the network (none is offered beside the flower field now; and not for
+// visitors who asked their browser to save data); then the panels'
+// characters are struck ahead of their first change, a panel's arriving,
+// and in the next moment a panel's leaving (if the page's fonts have all
+// come by then: see prepare in js/wave.js).
 intro().then(() => {
   if (!navigator.connection?.saveData) idle(() => field.preload());
   idle(() => wipe.prepare());
+  idle(() => wipe.prepare("clear"));
 });

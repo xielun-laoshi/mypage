@@ -66,13 +66,19 @@ function inline(text) {
 const cells = (line) => line.trim().replace(/\\\|/g, "\u0001").replace(/^\||\|$/g, "").split("|")
   .map((cell) => cell.trim().replace(/\u0001/g, "|"));
 
+/** The tag a line opens an HTML block with (a comment's has no name), or
+    null if it opens none. */
+function blockTag(line) {
+  const tag = line.match(TAG);
+  return tag && (!tag[1] || BLOCKS.has(tag[1].toLowerCase()) || tag[1].includes("-")) ? tag : null;
+}
+
 /** Whether a line starts something other than a paragraph's text. */
 function opens(line, next) {
   // (Only a bullet, or a list numbered from 1, cuts a paragraph short:
   // "2026. It was…" at the start of a line is a sentence.)
   if (FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || /^\s*(?:[-*+]|1[.)])\s+\S/.test(line)) return true;
-  const tag = line.match(TAG);
-  if (tag && (!tag[1] || BLOCKS.has(tag[1].toLowerCase()) || tag[1].includes("-"))) return true;
+  if (blockTag(line)) return true;
   return line.includes("|") && next !== undefined && DIVIDER.test(next);
 }
 
@@ -111,8 +117,8 @@ export function render(source) {
 
     // HTML, as it is: to the line that closes the element it opens (or a
     // comment's end), blank lines and all.
-    const tag = line.match(TAG);
-    if (tag && (!tag[1] || BLOCKS.has(tag[1].toLowerCase()) || tag[1].includes("-"))) {
+    const tag = blockTag(line);
+    if (tag) {
       const closes = !tag[1] ? /-->/
         : tag[1].toLowerCase() === "hr" ? /^/ // (it has no end to wait for)
         : new RegExp(`</${tag[1]}\\s*>|^ {0,3}<${tag[1]}\\b[^>]*/>\\s*$`, "i");
