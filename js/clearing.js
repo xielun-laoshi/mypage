@@ -49,6 +49,13 @@ const smoothstep = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
+/* The most pixels of a board whose working space (see measure) is kept
+   from one measure to the next (a row's board is a fifth of that, or
+   less). */
+const KEEP = 1e6;
+
+const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
 /** Keeps the clearings of the words that lie over `band` (the element the
     screen's grid is laid in). `apply(goal, { settle, gather })` takes what
     comes of it: how far each cell of the grid should make way (0–255, a
@@ -84,6 +91,14 @@ export function createClearing({ band, apply, still = false }) {
   let gathers = null; // each cell's: whether the words it makes way for are ones the band gathers at (see add)
   let frame = 0;
   let last = "";     // what was last applied, in brief (see update)
+  let owners = new Int16Array(0); // the working space of measure, kept (up to KEEP pixels)
+  let fars = new Float32Array(0);
+  // The faces known to have come (they stay; by family, weight and style:
+  // whether a face has come has nothing to do with its size), and how
+  // many times the browser has said fonts have come (see keyOf).
+  const faces = new Set();
+  let fonts = 0;
+  document.fonts?.addEventListener?.("loadingdone", () => fonts++);
 
   /** Every character of a word's element as it stands: its box (px), what
       it shows, and the type it is set in (its own element's: a row's
@@ -130,15 +145,51 @@ export function createClearing({ band, apply, still = false }) {
     return glyphs;
   }
 
+  /** All a word's measure goes by besides the shapes of its letters: the
+      grid, where the band is, and each letter's place, what it shows, its
+      type (numbered: among tells a word's lines apart by it) and whether
+      that type's face has come; and where each of the page's faces stands
+      (in some browsers check() passes while a face is still loading).
+      Null where that can't be told. */
+  function keyOf(glyphs) {
+    if (!document.fonts) return null;
+    const key = [grid.cell[0], grid.cell[1], grid.origin[0], grid.origin[1], grid.cols, grid.rows, rect.left, rect.top, fonts];
+    const types = new Map();
+    for (const { shown, box, type } of glyphs) {
+      if (!types.has(type)) types.set(type, types.size);
+      key.push(shown, box.left, box.top, box.right, box.bottom, type.font, types.get(type));
+    }
+    try {
+      for (const { font } of types.keys()) {
+        const face = font.replace(/ [\d.]+px /, " "); // (as RISES has it)
+        if (!faces.has(face) && document.fonts.check(font)) faces.add(face);
+        key.push(faces.has(face));
+      }
+      for (const face of document.fonts) key.push(face.status);
+    } catch {
+      return null;
+    }
+    return key;
+  }
+
   /** Draws a word's letters where they stand and gives every cell near
       them its share (stamp: the cells, how far each makes way, and each
-      one's turn, 0–1: that of the letter nearest it, in reading order). */
+      one's turn, 0–1: that of the letter nearest it, in reading order).
+      A word that stands as it stood at one of its last two measures (see
+      keyOf) has that one's stamp again: the readout while a list scrolls
+      under it, a row pointed at again where it was. */
   function measure(word) {
     word.stamp = null;
     if (!grid || !rect?.width) return;
     if (getComputedStyle(word.el).display === "none") return;
     const glyphs = glyphsOf(word);
     if (!glyphs.length) return;
+    const key = keyOf(glyphs);
+    const kept = key && word.kept.find((measured) => same(measured.key, key));
+    if (kept) {
+      word.stamp = kept.stamp;
+      return;
+    }
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (const { box } of glyphs) {
       left = Math.min(left, box.left);
@@ -155,7 +206,18 @@ export function createClearing({ band, apply, still = false }) {
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#fff";
     const n = W * H;
-    const owner = new Int16Array(n).fill(-1); // the letter each pixel is nearest to
+    // (Each pixel's, in a working space kept from the last measure where
+    // that is large enough: only its first n are this board's.)
+    let owner = owners, far = fars;
+    if (owner.length < n) {
+      owner = new Int16Array(n);
+      far = new Float32Array(n);
+      if (n <= KEEP) {
+        owners = owner;
+        fars = far;
+      }
+    }
+    owner.fill(-1, 0, n); // the letter each pixel is nearest to
     let face = null, ascent = 0;
     glyphs.forEach(({ shown, box, type }, k) => {
       if (type !== face) {
@@ -171,36 +233,48 @@ export function createClearing({ band, apply, still = false }) {
     });
     const alpha = ctx.getImageData(0, 0, W, H).data;
     // Every pixel's distance to the nearest ink (two sweeps, each taking
-    // the least of its neighbors' plus the step to it), and whose ink.
-    const far = new Float32Array(n).fill(1e6);
-    for (let i = 0; i < n; i++) {
+    // the least of its neighbors' plus the step to it), and whose ink. (A
+    // pixel of ink has none nearer, and is passed over. Each step taken is
+    // rounded as the distances are kept, to 32 bits, before the next
+    // neighbor is weighed. Before the first ink there is nothing to take:
+    // the first sweep starts on its row.)
+    far.fill(1e6, 0, n);
+    let first = 0;
+    while (first < n && alpha[first * 4 + 3] <= 80) first++;
+    for (let i = first; i < n; i++) {
       if (alpha[i * 4 + 3] > 80) {
         far[i] = 0;
         if (owner[i] < 0) owner[i] = 0;
       }
     }
-    const reach = (i, j, step) => {
-      if (far[j] + step < far[i]) {
-        far[i] = far[j] + step;
-        owner[i] = owner[j];
-      }
-    };
-    for (let y = 0, i = 0; y < H; y++) {
+    for (let y = Math.floor(first / W), i = y * W; y < H; y++) {
       for (let x = 0; x < W; x++, i++) {
-        if (x) reach(i, i - 1, 1);
-        if (!y) continue;
-        reach(i, i - W, 1);
-        if (x) reach(i, i - W - 1, DIAGONAL);
-        if (x < W - 1) reach(i, i - W + 1, DIAGONAL);
+        let d = far[i], t;
+        if (d === 0) continue;
+        let o = owner[i];
+        if (x && (t = far[i - 1] + 1) < d) { d = Math.fround(t); o = owner[i - 1]; }
+        if (y) {
+          if ((t = far[i - W] + 1) < d) { d = Math.fround(t); o = owner[i - W]; }
+          if (x && (t = far[i - W - 1] + DIAGONAL) < d) { d = Math.fround(t); o = owner[i - W - 1]; }
+          if (x < W - 1 && (t = far[i - W + 1] + DIAGONAL) < d) { d = Math.fround(t); o = owner[i - W + 1]; }
+        }
+        far[i] = d;
+        owner[i] = o;
       }
     }
     for (let y = H - 1, i = n - 1; y >= 0; y--) {
       for (let x = W - 1; x >= 0; x--, i--) {
-        if (x < W - 1) reach(i, i + 1, 1);
-        if (y === H - 1) continue;
-        reach(i, i + W, 1);
-        if (x < W - 1) reach(i, i + W + 1, DIAGONAL);
-        if (x) reach(i, i + W - 1, DIAGONAL);
+        let d = far[i], t;
+        if (d === 0) continue;
+        let o = owner[i];
+        if (x < W - 1 && (t = far[i + 1] + 1) < d) { d = Math.fround(t); o = owner[i + 1]; }
+        if (y < H - 1) {
+          if ((t = far[i + W] + 1) < d) { d = Math.fround(t); o = owner[i + W]; }
+          if (x < W - 1 && (t = far[i + W + 1] + DIAGONAL) < d) { d = Math.fround(t); o = owner[i + W + 1]; }
+          if (x && (t = far[i + W - 1] + DIAGONAL) < d) { d = Math.fround(t); o = owner[i + W - 1]; }
+        }
+        far[i] = d;
+        owner[i] = o;
       }
     }
     // Each cell of the grid there: the least distance in it.
@@ -239,6 +313,7 @@ export function createClearing({ band, apply, still = false }) {
       ? among(glyphs, ctx, cells, { cols: grid.cols, c0, c1, r0, r1, toCol: (x) => (x - ox - gx) / cw, toRow: (y) => (y - oy - gy) / ch })
       : null;
     word.stamp = { cells, amounts, turns, inner };
+    if (key) word.kept = [{ key, stamp: word.stamp }, ...word.kept.slice(0, 1)];
   }
 
   /** Of a stamp's cells (each its place in the grid, `cols` to a row; all
@@ -249,8 +324,10 @@ export function createClearing({ band, apply, still = false }) {
       a colon, say) is as clear as the narrow ones, which the letters
       either side of them keep clear anyway. (`toCol`, `toRow`: a place on
       the page, counted in cells of the grid. The lines are marked as they
-      are met, and each cell is then looked up, not worked out: this runs
-      seldom, and so never warm.) */
+      are met, and each cell is then looked up, not worked out: the first
+      time a row is pointed at, this runs cold, in the very task the
+      pointer waits on. It is warm only while a list scrolls under a row
+      pointed at.) */
   function among(glyphs, ctx, cells, { cols, c0, c1, r0, r1, toCol, toRow }) {
     const across = c1 - c0 + 1;
     const marks = new Uint8Array(Math.max(across, 0) * Math.max(r1 - r0 + 1, 0));
@@ -366,7 +443,7 @@ export function createClearing({ band, apply, still = false }) {
     },
 
     add(el, { marks = {}, gather = false } = {}) {
-      const word = { el, marks, gather: gather ? 1 : 0, stamp: null, shown: false, sweep: null, stale: false };
+      const word = { el, marks, gather: gather ? 1 : 0, stamp: null, kept: [], shown: false, sweep: null, stale: false };
       words.push(word);
       const turn = (shown, opening, { delay = 0, over = 0, cursor = false }) => {
         word.shown = shown;

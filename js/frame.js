@@ -93,7 +93,7 @@ const firm = (cover) => {
   return t * t * (3 - 2 * t);
 };
 /** The page's --edge (main.css), px. */
-const edge = () => clamp(0.026 * innerWidth, 16, 72);
+export const edge = () => clamp(0.026 * innerWidth, 16, 72);
 
 /** A cubic-bezier curve as `steps` stairs, for CSS (linear()): each level
     held until the curve reaches it, then struck at once, so that what moves
@@ -156,7 +156,7 @@ export function typeFrame({ still = false } = {}) {
   document.body.append(lines);
 
   let laidOut = null; // the screen's grid, while there is one
-  let grid = estimate();
+  let grid = null;    // the grid the frame is set on (see update)
   let queued = 0;
 
   // The page's typed properties, set afresh on every update. (Setting one
@@ -164,11 +164,14 @@ export function typeFrame({ still = false } = {}) {
   // was, since text drawn after it can come out a shade different on some
   // screens. Updates are few: the grid laid out, the face loaded, a resize.)
   const setVar = (property, value) => root.style.setProperty(property, value);
-  const staircases = new Map(); // (stairs, by curve and count: see carry)
+  // (The stairs last made on each curve, with their count: they depend on
+  // nothing else. Only the last are kept, so that resizing doesn't pile
+  // them up. See carry.)
+  const staircases = new Map();
   const staircase = (curve, steps) => {
-    const key = `${curve}|${Math.max(1, Math.round(steps))}`;
-    if (!staircases.has(key)) staircases.set(key, stairs(curve, steps));
-    return staircases.get(key);
+    const n = Math.max(1, Math.round(steps));
+    if (staircases.get(curve)?.n !== n) staircases.set(curve, { n, value: stairs(curve, steps) });
+    return staircases.get(curve).value;
   };
 
   /** The name's text stays for assistive tech; what is seen is typed. */
@@ -182,7 +185,9 @@ export function typeFrame({ still = false } = {}) {
     art.setAttribute("aria-hidden", "true");
     el.replaceChildren(spoken, art);
     if (!still) el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") ripple(e); });
-    return { label, text: label.toUpperCase(), art, final: null, late: null, cols: 0, rows: 0, run: 0, developing: false };
+    const text = label.toUpperCase();
+    // (face: whether FACE has every one of its letters; see drawName)
+    return { text, face: [...text].every((letter) => FACE.glyphs[letter]), art, final: null, late: null, cols: 0, rows: 0, run: 0, developing: false };
   }
 
   /** The band's rows. It is made of whole rows of the grid: as many as
@@ -216,23 +221,29 @@ export function typeFrame({ still = false } = {}) {
   /** The band's grid across the window, as the screen lays it out
       (js/ascii.js): an odd count of columns, centered, the two at the
       window's edges cut evenly (origin: the first cell's corner, from the
-      band's; its rows are whole, see rowsBetween). */
-  function estimate() {
+      band's; its rows are whole: `band`, from rowsBetween). */
+  function estimate(band) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const em = TYPE.size * dpr;
     const cw = Math.max(2, Math.round(em * TYPE.column));
     const ch = Math.max(2, Math.round(em * TYPE.row));
     const w = Math.round(innerWidth * dpr);
     const cols = 2 * Math.ceil((w / cw - 1) / 2) + 1;
-    return { cell: [cw / dpr, ch / dpr], origin: [Math.round((w - cols * cw) / 2) / dpr, 0], cols, rows: rowsBetween().rows };
+    return { cell: [cw / dpr, ch / dpr], origin: [Math.round((w - cols * cw) / 2) / dpr, 0], cols, rows: band.rows };
   }
 
+  /** Sets the frame afresh, on the screen's grid (or its own estimate).
+      What it measures of the page, the band's rows and the nav's box, it
+      measures first: neither depends on anything set here, and a box read
+      after a property is set has the page laid out again to answer. */
   function update() {
     queued = 0;
-    grid = laidOut || estimate();
+    const band = rowsBetween();
+    const nav = name ? document.querySelector(".nav")?.getBoundingClientRect() : null;
+    grid = laidOut || estimate(band);
     rule();
-    carry();
-    if (name) drawName();
+    carry(band);
+    if (name) drawName(band, nav);
   }
   const later = () => { if (!queued) queued = requestAnimationFrame(update); };
 
@@ -261,14 +272,15 @@ export function typeFrame({ still = false } = {}) {
       typed down every row as broken bars (`¦`) that cross the rulers in a
       `+` (--column, from the row at --grid-y, the first that starts on
       screen or above it). */
-  function carry() {
+  function carry(band) {
     const [, ch] = grid.cell;
-    const { top, end, over, below: under } = rowsBetween(); // the first row's top, the last row's bottom
+    const { top, end, over, below } = band; // the first row's top, the last row's bottom, and how far each reaches past its line
     const y0 = top - Math.ceil(top / ch) * ch;
-    const above = Math.round((top - ch - y0) / ch), below = Math.round((end - y0) / ch);
-    const column = Array.from({ length: Math.ceil((innerHeight - y0) / ch) + 1 }, (_, i) => (i === above || i === below ? "+" : "¦"));
+    // (the rows the rulers are typed on, counted from the one at y0)
+    const rulerTop = Math.round((top - ch - y0) / ch), rulerBottom = Math.round((end - y0) / ch);
+    const column = Array.from({ length: Math.ceil((innerHeight - y0) / ch) + 1 }, (_, i) => (i === rulerTop || i === rulerBottom ? "+" : "¦"));
     setVar("--ov-top", `${over}px`);
-    setVar("--ov-bottom", `${under}px`);
+    setVar("--ov-bottom", `${below}px`);
     setVar("--grid-y", `${y0}px`);
     setVar("--column", `"${column.join("\\A ")}"`);
     // The moves made on this grid, as stairs a character high or wide: the
@@ -297,12 +309,12 @@ export function typeFrame({ still = false } = {}) {
   }
 
   /** Where the name stands: from the first of the band's columns at or
-      past the page's edge (left), with this much room (px) before the nav. */
-  function placeName() {
+      past the page's edge (left), with this much room (px) before the nav
+      (`nav`: its box, if it has one). */
+  function placeName(nav) {
     const [cw] = grid.cell;
     const [gx] = grid.origin;
     const left = gx + Math.ceil((edge() - gx) / cw) * cw;
-    const nav = document.querySelector(".nav")?.getBoundingClientRect();
     return { left, room: Math.min(innerWidth - edge(), nav?.width ? nav.left - 3 * cw : Infinity) - left };
   }
 
@@ -312,8 +324,8 @@ export function typeFrame({ still = false } = {}) {
 
   /** Letters the name in FACE: its letters side by side, a blank column
       either side, every cell of a stroke struck with the face's mark. */
-  function faceName() {
-    const { left, room } = placeName();
+  function faceName(nav) {
+    const { left, room } = placeName(nav);
     const letters = [...name.text];
     const lines = FACE.glyphs.A.map((_, r) => ` ${letters.map((letter) => FACE.glyphs[letter][r]).join(" ".repeat(FACE.gap))} `);
     const cols = lines[0].length, rows = lines.length;
@@ -330,10 +342,10 @@ export function typeFrame({ still = false } = {}) {
       allows, or fewer where that fits it into the room left of the nav.
       Where even the fewest don't fit (phones), it keeps the rows (its
       letters keep their shape) and is set smaller (scale). */
-  function fitName() {
+  function fitName(band, nav) {
     const [, ch] = grid.cell;
-    const { left, room } = placeName();
-    const { line } = rowsBetween(); // (the masthead's height: where the top line is)
+    const { left, room } = placeName(nav);
+    const { line } = band; // (the masthead's height: where the top line is)
     const most = clamp(Math.floor((line * 0.6) / ch), NAME.minRows, NAME.rows);
     const width = (rows) => { const m = measureName(rows); return m.cols * m.cell[0]; };
     let rows = most;
@@ -350,9 +362,9 @@ export function typeFrame({ still = false } = {}) {
       stands and its scale are kept up every time. */
   let lettered = "";  // what the lettering was drawn from
   let board = null;   // (kept for the next lettering)
-  function drawName() {
-    if ([...name.text].every((letter) => FACE.glyphs[letter])) return faceName();
-    const { left: nameX, rows, scale: fit } = fitName();
+  function drawName(band, nav) {
+    if (name.face) return faceName(nav);
+    const { left: nameX, rows, scale: fit } = fitName(band, nav);
     const { cell: [cw, ch], font, starts, cols } = measureName(rows);
     setVar("--name-x", `${nameX}px`);
     name.art.style.setProperty("--name-scale", Math.min(NAME.size, fit).toFixed(4));

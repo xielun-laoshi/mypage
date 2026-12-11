@@ -69,7 +69,7 @@ const STRIKE = {
 
 /** How RAMP's characters are drawn for a theme at a pixel ratio: their
     weight, and the firming of their edges, if any (see STRIKE). */
-export function strikeFor(theme, dpr) {
+function strikeFor(theme, dpr) {
   const { boldBelow, firm } = STRIKE[theme] || STRIKE.dark;
   return { weight: dpr < boldBelow ? 700 : 400, firm: firm && (dpr < 1.5 ? firm.coarse : firm.fine) };
 }
@@ -105,7 +105,7 @@ export function strikeTile(character, aw, ah, dpr, { ink, paper, theme }) {
 
 /** Firms the ink in a rectangle of a 2D canvas: alpha between `from` and
     `to` is drawn out to 0–1, on a smooth step. */
-export function firmUp(ctx, x, y, w, h, [from, to]) {
+function firmUp(ctx, x, y, w, h, [from, to]) {
   const image = ctx.getImageData(x, y, w, h);
   const { data } = image;
   for (let i = 3; i < data.length; i += 4) {
@@ -165,7 +165,7 @@ const GATHER = { reach: 110, boost: 2, rim: 0.8, hold: [0.66, 0.84], follow: 9, 
    pass has a sampler for each. They are the pictures struck in the
    theme's ink, as many as there are backgrounds of that kind (MODES in
    js/background.js). A picture in parts is not one of them: it shows
-   besides, through passes of its own (OWN_PASS), so a run of quick
+   besides, through passes of its own (ownPass), so a run of quick
    changes through every background still has each one that is fading on
    the screen, the last one asked for among them. */
 export const RATIO = 0.5;
@@ -250,6 +250,20 @@ const TURN = 0.4;
    that hovers at a character's edge doesn't flicker across it. */
 const FOLLOW = 0.06;
 
+/* Written once for the passes that share them (as GLSL): how much of a
+   change has reached a cell this late in the order; the light settled
+   against the rulers (see SETTLE), at `bottom` rows from the bottom one
+   and `top` from the top; and the light gathered at words a cell has made
+   way for by `made` (see GATHER). */
+const REACHED = `float reached(float progress, float late) {
+  return smoothstep(0.0, 1.0, clamp((progress - late * ${(1 - TURN).toFixed(3)}) / ${TURN.toFixed(3)}, 0.0, 1.0));
+}`;
+const settling = (bottom, top) => `  float kept = mix(uSettle.z, 1.0, smoothstep(0.0, uSettle.x, ${bottom}))
+    * mix(uSettle.w, 1.0, smoothstep(0.0, uSettle.y, ${top}));
+  light = min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0) * kept;`;
+const gathering = (made) => `min(min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0)
+      * (1.0 + ${GATHER.boost.toFixed(2)} * smoothstep(0.0, ${GATHER.rim.toFixed(2)}, ${made})), 1.0) * (1.0 - smoothstep(${GATHER.hold[0].toFixed(2)}, ${GATHER.hold[1].toFixed(2)}, ${made}))`;
+
 /* Pass 1, one fragment per cell: the light there, from the pictures in
    view. A picture's light is its alpha (they are ink on nothing), read at
    nine filtered taps across the cell: their mean, or toward their
@@ -268,7 +282,7 @@ const FOLLOW = 0.06;
    was a frame ago (uFollow).
 
    A picture in parts has no light here, and none of the three samplers:
-   it is typed in its own characters, by passes of its own (OWN_PASS).
+   it is typed in its own characters, by passes of its own (ownPass).
    While one is in view this pass is built a second way (`parts`): the
    running totals come in worked out, each picture's share of the order
    as where it starts and where it ends, with the share of the picture in
@@ -305,9 +319,7 @@ float light(sampler2D picture, vec2 at, vec2 apart, vec4 tone) {
 }
 
 // How much of a change has reached a cell this late in the order.
-float reached(float progress, float late) {
-  return smoothstep(0.0, 1.0, clamp((progress - late * ${(1 - TURN).toFixed(3)}) / ${TURN.toFixed(3)}, 0.0, 1.0));
-}
+${REACHED}
 
 void main() {
   vec2 cell = floor(gl_FragCoord.xy);
@@ -341,7 +353,7 @@ ${parts ? `  float sum = 0.0;
    While a picture in parts is in view the pass is built a second way
    (`parts`; without one it is word for word what it was): that picture's
    own characters are struck as well, over the page's cells (see OWN, and
-   pass 1b, OWN_PASS, which works out what each is struck with). Each
+   pass 1b, ownPass, which works out what each is struck with). Each
    pixel finds the cell of theirs it lies in, and the neighbours whose
    characters reach it. */
 const PIVOT = 0.12;
@@ -359,7 +371,7 @@ uniform sampler2D uWay;          // r: how far each cell has made way for the pa
 uniform vec4 uNear;              // the pointer: where it is (canvas px), how strongly it is there, its reach (px)
 uniform vec3 uThin;              // THIN: from, to, soft
 uniform vec4 uSettle;            // SETTLE: rows it reaches from the bottom and the top, the weight kept at each
-${parts ? `uniform vec2 uSpan;              // the share of the switch's order the picture in parts has: from, to (see OWN_PASS)
+${parts ? `uniform vec2 uSpan;              // the share of the switch's order the picture in parts has: from, to (see ownPass)
 uniform sampler2D uOwn;          // a texel per cell of its own: the colour it is struck in, and (a) its light
 uniform sampler2D uOwnSet;       // and (r) which of the picture's sets it is struck from (0: none)
 uniform sampler2D uOwnType;      // those characters side by side, set after set, each set lightest first, each in its box
@@ -371,9 +383,7 @@ uniform vec2 uOwnOrigin;         // their grid's bottom-left corner, canvas px
 uniform vec2 uOwnBox;            // a character's box, px: its cell or more (then they overlap)
 
 // How much of a change has reached a cell this late in the order (as in the light pass).
-float reached(float progress, float late) {
-  return smoothstep(0.0, 1.0, clamp((progress - late * ${(1 - TURN).toFixed(3)}) / ${TURN.toFixed(3)}, 0.0, 1.0));
-}
+${REACHED}
 
 // One of the picture's own characters at a pixel: its colour there, times how hard it is struck, and that.
 vec4 struckBy(vec2 px, vec2 cell) {
@@ -418,19 +428,23 @@ void main() {
   vec2 cell = floor(at / uCell);
   vec2 within = at - cell * uCell;
   vec2 here = (cell + 0.5) / uGrid;
-  float light = unpack(texture2D(uLight, here));
+${parts ? `  // The page's characters keep the share of the cell the other pictures
+  // have, and the picture's own are struck over them. (Where the others
+  // have none, the page's are not worked out at all.)
+  float late = texture2D(uOrder, here).r;
+  float others = 1.0 - (reached(uSpan.y, late) - reached(uSpan.x, late));
+  gl_FragColor = vec4(0.0);
+  if (others != 0.0) {
+` : ""}  float light = unpack(texture2D(uLight, here));
   light = clamp(${PIVOT.toFixed(3)} + (light - ${PIVOT.toFixed(3)}) * uContrast, 0.0, 1.0);
-  float kept = mix(uSettle.z, 1.0, smoothstep(0.0, uSettle.x, cell.y + 0.5))
-    * mix(uSettle.w, 1.0, smoothstep(0.0, uSettle.y, uGrid.y - cell.y - 0.5));
-  light = min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0) * kept;
+${settling("cell.y + 0.5", "uGrid.y - cell.y - 0.5")}
   vec4 way = texture2D(uWay, here);
   float made = light * (1.0 - way.r);
   if (way.g > 0.5 && way.r > 0.0 && uNear.z > 0.0) {
     // About the pointer, on words marked so, the light gathers at them.
     vec2 off = uOrigin + (cell + 0.5) * uCell - uNear.xy;
     float near = uNear.z * exp(-dot(off, off) / (uNear.w * uNear.w));
-    float gathered = min(min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0)
-      * (1.0 + ${GATHER.boost.toFixed(2)} * smoothstep(0.0, ${GATHER.rim.toFixed(2)}, way.r)), 1.0) * (1.0 - smoothstep(${GATHER.hold[0].toFixed(2)}, ${GATHER.hold[1].toFixed(2)}, way.r));
+    float gathered = ${gathering("way.r")};
     made = mix(made, gathered, near);
   }
   light = made;
@@ -451,10 +465,8 @@ void main() {
   }
   float strength = ink * struck * uOpacity;
   gl_FragColor = vec4(uInk * strength, strength);
-${parts ? `  // The page's characters keep the share of the cell the other pictures
-  // have, and the picture's own are struck over them.
-  float late = texture2D(uOrder, here).r;
-  gl_FragColor *= 1.0 - (reached(uSpan.y, late) - reached(uSpan.x, late));
+${parts ? `  gl_FragColor *= others;
+  }
   gl_FragColor = min(gl_FragColor + own(gl_FragCoord.xy) * uOpacity, 1.0);
 ` : ""}}
 `;
@@ -465,10 +477,10 @@ ${parts ? `  // The page's characters keep the share of the cell the other pictu
    in and its light (see PARTS for both). The light is then as the view
    has it: with its contrast, settled against the rulers, and making way
    for the page's words, all as pass 2 does for the page's own cells
-   (TYPED); on a finer grid than the page's by degrees between its cells,
-   so that the picture parts round the words and not in steps. In a
-   change the picture has its share of each of the page's cells, as any
-   picture has (see LIGHT). (It is never re-typed: what a project's
+   (typedPass); on a finer grid than the page's by degrees between its
+   cells, so that the picture parts round the words and not in steps. In
+   a change the picture has its share of each of the page's cells, as any
+   picture has (see lightPass). (It is never re-typed: what a project's
    signature does to it, and a change of palette, are the picture's own
    to draw.) */
 const ownPass = (set) => `${HEAD}
@@ -483,12 +495,10 @@ uniform vec2 uOwnOrigin;         // its grid's bottom-left corner, canvas px
 uniform vec3 uTone;              // its tone: gain, curve, peak (see source)
 uniform vec3 uInk;               // the theme's
 uniform float uContrast;         // the view's
-uniform vec4 uNear;              // the pointer (see TYPED)
-uniform vec4 uSettle;            // SETTLE (see TYPED)
+uniform vec4 uNear;              // the pointer (see typedPass)
+uniform vec4 uSettle;            // SETTLE (see typedPass)
 
-float reached(float progress, float late) {
-  return smoothstep(0.0, 1.0, clamp((progress - late * ${(1 - TURN).toFixed(3)}) / ${TURN.toFixed(3)}, 0.0, 1.0));
-}
+${REACHED}
 
 // How far the page's cell at (column, row) has made way.
 float way(vec2 cell) {
@@ -534,9 +544,7 @@ ${set ? `  gl_FragColor = vec4(set / 255.0, 0.0, 0.0, 1.0);
   vec2 here = (clamp(floor(across), vec2(0.0), uGrid - 1.0) + 0.5) / uGrid;
   float late = texture2D(uOrder, here).r;
   light = clamp(${PIVOT.toFixed(3)} + (light - ${PIVOT.toFixed(3)}) * uContrast, 0.0, 1.0);
-  float kept = mix(uSettle.z, 1.0, smoothstep(0.0, uSettle.x, across.y))
-    * mix(uSettle.w, 1.0, smoothstep(0.0, uSettle.y, uGrid.y - across.y));
-  light = min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0) * kept;
+${settling("across.y", "uGrid.y - across.y")}
   vec2 corner = floor(across - 0.5);
   vec2 between = across - 0.5 - corner;
   float given = mix(mix(way(corner), way(corner + vec2(1.0, 0.0)), between.x),
@@ -545,8 +553,7 @@ ${set ? `  gl_FragColor = vec4(set / 255.0, 0.0, 0.0, 1.0);
   if (texture2D(uWay, here).g > 0.5 && given > 0.0 && uNear.z > 0.0) {
     vec2 off = centre - uNear.xy;
     float near = uNear.z * exp(-dot(off, off) / (uNear.w * uNear.w));
-    float gathered = min(min(light, ${SETTLE.floor.toFixed(3)}) + max(light - ${SETTLE.floor.toFixed(3)}, 0.0)
-      * (1.0 + ${GATHER.boost.toFixed(2)} * smoothstep(0.0, ${GATHER.rim.toFixed(2)}, given)), 1.0) * (1.0 - smoothstep(${GATHER.hold[0].toFixed(2)}, ${GATHER.hold[1].toFixed(2)}, given));
+    float gathered = ${gathering("given")};
     made = mix(made, gathered, near);
   }
 
@@ -554,6 +561,14 @@ ${set ? `  gl_FragColor = vec4(set / 255.0, 0.0, 0.0, 1.0);
   gl_FragColor = vec4(ink, made * (reached(uSpan.y, late) - reached(uSpan.x, late)));
 }`}
 `;
+
+/* The texture unit each pass reads each of its samplers from, for good:
+   set once its program has linked (see linked). */
+const UNITS = {
+  light: { uPicture0: 0, uPicture1: 1, uPicture2: 2, uOrder: 3, uBefore: 4, uPrevious: 5 },
+  own: { uPicture: 0, uOrder: 1, uWay: 2 },
+  typed: { uLight: 0, uType: 1, uOrder: 2, uWay: 3, uOwn: 4, uOwnSet: 5, uOwnType: 6 },
+};
 
 /* The order in which the cells turn over in a change (0 first, 1 last),
    a texel per cell as GL holds them (row 0 at the bottom): soft patches a
@@ -639,19 +654,30 @@ function turnOrder(cols, rows) {
     const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return s - Math.floor(s);
   };
-  const noise = (x, y) => {
-    const ix = Math.floor(x), iy = Math.floor(y);
-    const fx = x - ix, fy = y - iy;
-    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-    const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
-    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  // Value noise on a lattice `scale` cells apart, from `shift` (in its
+  // steps), over the grid: each corner is hashed once, for every cell
+  // whose patch it bounds.
+  const lattice = (scale, shift) => {
+    const from = Math.floor(shift);
+    const w = Math.floor((cols - 1) / scale + shift) - from + 2, h = Math.floor((rows - 1) / scale + shift) - from + 2;
+    const corners = new Float64Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) corners[j * w + i] = hash(from + i, from + j);
+    return (x, y) => {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const at = (iy - from) * w + ix - from;
+      const a = corners[at], b = corners[at + 1], c = corners[at + w], d = corners[at + w + 1];
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    };
   };
+  const coarse = lattice(13, 0), fine = lattice(4.5, 17);
   const n = cols * rows;
   const value = new Float32Array(n);
   let lo = Infinity, hi = -Infinity;
   for (let y = 0, i = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++, i++) {
-      const patches = 0.65 * noise(x / 13, y / 13) + 0.35 * noise(x / 4.5 + 17, y / 4.5 + 17);
+      const patches = 0.65 * coarse(x / 13, y / 13) + 0.35 * fine(x / 4.5 + 17, y / 4.5 + 17);
       const v = SWEEP * (x / cols) + (1 - SWEEP) * patches + 0.05 * hash(x + 3.7, y + 3.7);
       value[i] = v;
       if (v < lo) lo = v;
@@ -702,7 +728,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
   let lost = false;
   let stale = true;          // the screen is out of date apart from any picture
   let busyUntil = 0;         // a change runs until then: keep typing every frame
-  const contrast = { now: 1, lead: 1, goal: 1, at: 0 }; // the view's (see TYPED), gliding to its goal after its lead
+  const contrast = { now: 1, lead: 1, goal: 1, at: 0 }; // the view's (see typedPass), gliding to its goal after its lead
   let ink = INK[theme] || INK.dark;
   let look = STRIKE[theme] ? theme : "dark"; // the theme the characters are struck for (see STRIKE)
   let own = null;            // the cells and characters of a picture in parts: { cols, rows, cell, x, y, box, now, set, type } (see setOwn)
@@ -716,6 +742,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
   let cells = null;          // per cell, a texel each: { now, then, before, order, cols, rows } (see setCells)
   let history = false;       // `now` holds light typed before (otherwise a cell takes its light at once)
   let lastTyped = 0;         // when it was typed (frame time)
+  let unlit = true;          // the cells hold no light: none has been typed since they were made (a picture in parts brings none)
   let settleUntil = 0;       // after a change the cells go on following their light until then
   let retyping = null;       // { start, duration }: a picture re-typed (see retype)
   let way = null;            // the cells making way for words: { goal, now, data, live, count, moving, at } (see setWay)
@@ -819,7 +846,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
 
   /** RAMP's characters struck side by side on the GPU, lightest first,
       each in a box w × h px, in type of `em` px: { texture, count, steps
-      (the light at which each takes over), ramp (them, in that order) }. */
+      (the light at which each takes over) }. */
   function strip(w, h, em, weight, firm) {
     const board = document.createElement("canvas");
     board.width = w * RAMP.length;
@@ -857,7 +884,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, board);
     plain(gl.NEAREST);
-    return { texture, count: inked.length, steps, ramp: inked.map(({ character }) => character).join("") };
+    return { texture, count: inked.length, steps };
   }
 
   /** The grid and characters of a picture in parts (see OWN): cells of
@@ -932,8 +959,8 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       ctx.clip();
       ctx.fillText(character, column * w + w / 2, baseline);
       ctx.restore();
-      if (firm) firmUp(ctx, column * w, 0, w, h, firm);
     });
+    if (firm) firmUp(ctx, 0, 0, board.width, h, firm); // (each kept to its own box, so all at once)
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, board);
@@ -969,6 +996,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     cells = { now: target(), then: target(), before: texture(), order, way: texture(new Uint8Array(cols * rows * 4)), cols, rows };
     history = false;
+    unlit = true;
     retyping = null;
     // What made way on the old grid means nothing on this one (the page
     // says afresh: setWay); on the same grid, built again, it stands, and
@@ -1044,7 +1072,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
   function init() {
     // (An extension is the context's: a context given back has to be asked again.)
     parallel = gl.getExtension("KHR_parallel_shader_compile");
-    programs = { light: build(lightPass(false)), typed: build(typedPass(false)), linked: false };
+    programs = { light: build(lightPass(false), UNITS.light), typed: build(typedPass(false), UNITS.typed), linked: false };
     parted = null;
     corners = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
@@ -1075,13 +1103,14 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       picture shows; a visitor who never chooses it is spared all of it. */
   function forParts() {
     if (!gl || broken || lost || gone) return;
-    if (!parted) parted = { light: build(lightPass(true)), ink: build(ownPass(false)), set: build(ownPass(true)), typed: build(typedPass(true)), linked: false };
+    if (!parted) parted = { light: build(lightPass(true), UNITS.light), ink: build(ownPass(false), UNITS.own), set: build(ownPass(true), UNITS.own), typed: build(typedPass(true), UNITS.typed), linked: false };
     if (cells) setOwn(size.dpr);
   }
 
   /** Starts compiling and linking a program (off the main thread where the
-      browser can: KHR_parallel_shader_compile). */
-  function build(fragment) {
+      browser can: KHR_parallel_shader_compile), whose samplers read from
+      `units` (see UNITS). */
+  function build(fragment, units) {
     const program = gl.createProgram();
     const shaders = [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]].map(([kind, source]) => {
       const shader = gl.createShader(kind);
@@ -1092,11 +1121,12 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     });
     gl.bindAttribLocation(program, 0, "corner");
     gl.linkProgram(program);
-    return { program, shaders, uniforms: null };
+    return { program, shaders, units, uniforms: null };
   }
 
   /** True once a set of programs has linked (throws with the compiler's
-      log if one can't); their uniform locations are then looked up. */
+      log if one can't); their uniform locations are then looked up, and
+      their samplers given their units. */
   function linked(set = programs) {
     if (set.linked) return true;
     const all = Object.values(set).filter((built) => built?.program);
@@ -1110,6 +1140,10 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
         const { name } = gl.getActiveUniform(built.program, i);
         built.uniforms[name.replace(/\[0\]$/, "")] = gl.getUniformLocation(built.program, name);
       }
+      gl.useProgram(built.program);
+      for (const name in built.units) {
+        if (built.uniforms[name]) gl.uniform1i(built.uniforms[name], built.units[name]);
+      }
     }
     return (set.linked = true);
   }
@@ -1117,6 +1151,12 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
   function use(built) {
     gl.useProgram(built.program);
     return built.uniforms;
+  }
+
+  /** Binds a texture to a texture unit (one a sampler reads: see UNITS). */
+  function bind(unit, texture) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
   }
 
   /* --- Drawing. */
@@ -1177,6 +1217,16 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     // After a change the cells go on following their light a moment longer.
     if (changed) settleUntil = clock + 5000 * FOLLOW;
     else if (clock >= settleUntil) return;
+    const showing = slots.map((slot, i) => ({ slot, shown: shown[i], opacity: slot.opacity }))
+      .filter(({ shown: strength }) => strength > 0.0005)
+      .sort((a, b) => a.slot.order - b.slot.order);
+    // (Not while a picture in parts is all there is and the cells hold no
+    // light: none is followed then, and with nothing changed the frame
+    // would come out as the last one did. Only its time is kept.)
+    if (!changed && unlit && showing.length === 1 && showing[0].slot.parts && own && parted?.linked) {
+      lastTyped = now;
+      return;
+    }
     stale = false;
     slots.forEach((slot, i) => (slot.last = shown[i]));
     // How far each cell's light follows the pictures this frame: at once
@@ -1184,9 +1234,6 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     const since = Math.min(Math.max(now - lastTyped, 0), 100);
     const follow = history && lastTyped && !still ? 1 - Math.exp(-since / (1000 * FOLLOW)) : 1;
     lastTyped = now;
-    const showing = slots.map((slot, i) => ({ slot, shown: shown[i], opacity: slot.opacity }))
-      .filter(({ shown: strength }) => strength > 0.0005)
-      .sort((a, b) => a.slot.order - b.slot.order);
     // A picture in parts is typed once what types it is built (see
     // forParts): if that is not quite there as it starts to show, the
     // others go on without it for those few frames.
@@ -1233,6 +1280,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       is. */
   function draw(showing, parts, follow, retyped) {
     const set = parts ? parted : programs;
+    if (showing.length) unlit = false;
     let u = use(set.light);
     const shown = [0, 0, 0];
     // The views' opacity: of the pictures in view, as strongly as each shows.
@@ -1240,14 +1288,12 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     const weight = all.reduce((sum, { shown: s }) => sum + s, 0);
     const opacity = weight ? all.reduce((sum, { shown: s, opacity: o }) => sum + s * o, 0) / weight : 1;
     for (let i = 0; i < PICTURES; i++) {
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, showing[i]?.slot.texture || blank);
-      gl.uniform1i(u[`uPicture${i}`], i);
+      bind(UNITS.light[`uPicture${i}`], showing[i]?.slot.texture || blank);
       const [gain = 1, curve = 1, peak = 0, spread = 1] = showing[i]?.slot.tone || [];
       gl.uniform4f(u[`uTone${i}`], gain, curve, peak, spread);
       // As shares of the whole: when a change is overtaken the fades can
       // add up to less than one for a moment, which would leave the cells
-      // that turn over last empty (see LIGHT).
+      // that turn over last empty (see lightPass).
       shown[i] = weight ? (showing[i]?.shown || 0) / weight : 0;
     }
     if (parts) {
@@ -1263,11 +1309,9 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       gl.uniform3fv(u.uFrom, [0, 1, 2].map((i) => showing[i]?.from ?? 0));
       gl.uniform3fv(u.uTo, [0, 1, 2].map((i) => showing[i]?.to ?? 0));
     } else gl.uniform3fv(u.uShown, shown);
-    for (const [unit, name, texture] of [[3, "uOrder", cells.order], [4, "uBefore", cells.before], [5, "uPrevious", cells.now.texture]]) {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(u[name], unit);
-    }
+    bind(UNITS.light.uOrder, cells.order);
+    bind(UNITS.light.uBefore, cells.before);
+    bind(UNITS.light.uPrevious, cells.now.texture);
     gl.uniform1f(u.uRetype, retyped);
     gl.uniform1f(u.uFollow, follow);
     gl.uniform2f(u.uGrid, grid.cols, grid.rows);
@@ -1279,7 +1323,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     [cells.now, cells.then] = [cells.then, cells.now];
 
-    // A picture in parts in view is typed in its own cells (see OWN_PASS),
+    // A picture in parts in view is typed in its own cells (see ownPass),
     // over its share of the switch's order: which set each is struck
     // from, then its colour and light.
     const span = parts ? [parts.from, parts.to] : [0, 0];
@@ -1287,11 +1331,9 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       const [gain = 1, curve = 1, peak = 0] = parts.slot.tone || [];
       for (const [built, target] of [[set.set, own.set], [set.ink, own.now]]) {
         u = use(built);
-        for (const [unit, name, texture] of [[0, "uPicture", parts.slot.texture], [1, "uOrder", cells.order], [2, "uWay", cells.way]]) {
-          gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.bindTexture(gl.TEXTURE_2D, texture);
-          gl.uniform1i(u[name], unit);
-        }
+        bind(UNITS.own.uPicture, parts.slot.texture);
+        bind(UNITS.own.uOrder, cells.order);
+        bind(UNITS.own.uWay, cells.way);
         gl.uniform2fv(u.uSpan, span);
         gl.uniform2f(u.uOwnGrid, own.cols, own.rows);
         gl.uniform2f(u.uOwnCell, own.cell[0], own.cell[1]);
@@ -1312,31 +1354,21 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     }
 
     u = use(set.typed);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, cells.now.texture);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, type.texture);
-    gl.uniform1i(u.uLight, 0);
-    gl.uniform1i(u.uType, 1);
+    bind(UNITS.typed.uLight, cells.now.texture);
+    bind(UNITS.typed.uType, type.texture);
     gl.uniform1f(u.uCount, type.count);
     gl.uniform1fv(u.uSteps, type.steps);
     gl.uniform3fv(u.uInk, ink);
     gl.uniform1f(u.uFaintest, STRIKE[look].faintest);
     gl.uniform1f(u.uOpacity, opacity);
     gl.uniform1f(u.uContrast, contrast.now);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, cells.order);
-    gl.uniform1i(u.uOrder, 2);
-    gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D, cells.way);
-    gl.uniform1i(u.uWay, 3);
+    bind(UNITS.typed.uOrder, cells.order);
+    bind(UNITS.typed.uWay, cells.way);
     if (parts) {
       // (Its own characters, struck over the page's.)
-      for (const [unit, name, texture] of [[4, "uOwn", own.now.texture], [5, "uOwnSet", own.set.texture], [6, "uOwnType", own.type.texture]]) {
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.uniform1i(u[name], unit);
-      }
+      bind(UNITS.typed.uOwn, own.now.texture);
+      bind(UNITS.typed.uOwnSet, own.set.texture);
+      bind(UNITS.typed.uOwnType, own.type.texture);
       gl.uniform2fv(u.uSpan, span);
       gl.uniform1f(u.uOwnCount, own.type.count);
       gl.uniform1fv(u.uOwnSteps, own.steps);
@@ -1418,7 +1450,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
 
     /** A place on the screen for one background's picture. `shown()` tells
         how strongly it shows just now (0–1); `order` is its place in the
-        switch, which sets the way a change between two runs (see LIGHT).
+        switch, which sets the way a change between two runs (see lightPass).
         Returns
           frames          what the background draws by, in place of the
                           browser's: request(callback) → id, cancel(id),
@@ -1476,8 +1508,6 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       };
     },
 
-    /** Types the screen again, and keeps typing every frame for `ms` (a
-        change of background runs that long). */
     /** Turns the screen over, cell by cell in the order of a change, from
         what it shows now to whatever comes next, over `ms`: for a picture
         that changes at once (a background taking a project's signature,
@@ -1497,7 +1527,7 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       arm();
     },
 
-    /** The view's contrast (1: as the pictures are; see TYPED): glides
+    /** The view's contrast (1: as the pictures are; see typedPass): glides
         there, or with `settle` goes straight there. */
     setContrast(value, { settle = false } = {}) {
       if (!(value > 0)) return;
@@ -1555,6 +1585,8 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
       arm();
     },
 
+    /** Types the screen again, and keeps typing every frame for `ms` (a
+        change of background runs that long). */
     refresh(ms = 0) {
       busyUntil = Math.max(busyUntil, performance.now() + ms);
       stale = true;

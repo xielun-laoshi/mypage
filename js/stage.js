@@ -1,10 +1,12 @@
 /* ==========================================================================
-   Stage — what the backgrounds that load on demand (js/slats.js,
-   js/topography.js) share: a canvas with its own WebGL 2 context and
-   frame loop, shader programs that build without stalling the page,
-   textures to render into, and framings that glide the way the particle
-   field's do. (The field, js/field.js, ships with the page and keeps its
-   own.)
+   Stage — what the WebGL 2 backgrounds (the flower field, js/flowers.js,
+   and the hidden js/slats.js and js/topography.js) share: a canvas with
+   its own WebGL 2 context and frame loop, shader programs that build
+   without stalling the page, textures to render into, and framings that
+   glide the way the particle field's do. (The field, js/field.js, which
+   stands in where the flower field can't run, keeps its own: it runs on
+   WebGL 1, and where there is no WebGL at all it does nothing, ready at
+   once.)
    ========================================================================== */
 
 import { FRAMES, EASE } from "./field.js";
@@ -28,6 +30,7 @@ void main() {
       ratio(w, h)   the pixel ratio for a canvas w × h CSS px in size
       resize()      the canvas changed size (`size` is up to date)
       restore()     a lost context is back: rebuild everything on the GPU
+                    (resize() follows)
       draw(dt)      one frame. Returns null while it can't draw yet (its
                     programs are still building), "moving" while anything
                     beyond the idle motion moves, "idle", or "rest" when

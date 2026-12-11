@@ -1,9 +1,11 @@
 /* ==========================================================================
    Sheron Yang — stylesheet
-   One screen, framed like an instrument: a masthead above the top axis, the
-   particle field in the band between the axes, controls below the bottom
-   axis. Views (home, index, project, contact) are body[data-view] and
-   body[data-overlay] states; js/main.js switches them.
+   One screen, framed like an instrument: a masthead above the top axis,
+   the band between the axes, where a background is typed in characters
+   (the flower field; Waves, the particle field, where that can't run),
+   and controls below the bottom axis. Views (home, projects, blogs, a
+   project, a post, contact) are body[data-view] and body[data-overlay]
+   states; js/main.js switches them.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -186,8 +188,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 ::selection { background: var(--ink); color: var(--bg); }
 
 /* Typed caps, like the field names on a label: navigation, controls,
-   counters, readouts. */
-.nav, .readout, .mode, .theme, .row-no, .panel-top, .panel-steps {
+   counters, readouts; in a post, the label of its list of sections, the
+   language of a piece of code, and a demo's head and controls. */
+.nav, .readout, .mode, .theme, .row-no, .panel-top, .panel-steps,
+.post-contents-label, .code-lang, .demo-head, .demo-controls {
   font-size: var(--fs-label);
   line-height: 1.4;
   letter-spacing: 0.12em;
@@ -285,7 +289,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 /* Typed brackets mark a choice: struck faint under the pointer, `[` and
    then `]` (as two keys); the current view, the background chosen and the
-   theme in use stand in them. Nothing slides or fades: a label lights or
+   palette in use stand in them. Nothing slides or fades: a label lights or
    dims at once, as a typed one would. (Each pair is measured from the
    text, not the chip, a space either side; neither is read out with the
    label.) */
@@ -481,7 +485,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .is-probing .readout { color: var(--ink-2); }
 
 /* Two sets of choices under the bottom axis, mirrored in its corners: the
-   backgrounds (js/main.js adds one button for each) and the themes. */
+   backgrounds (js/main.js adds one button for each) and the palettes,
+   where the themes stood (.theme). */
 .mode, .theme {
   position: fixed;
   z-index: 40;
@@ -808,10 +813,14 @@ type-key.is-struck { visibility: inherit; }
 /* Panel content arrives once the panel shows: its labels, heading and
    specs type themselves in (js/main.js), its paragraphs print a line at a
    time (--lines, from --delay), and each contact row is struck in as its
-   link starts to type. */
-.panel-body:not(.post-body) > :not(h2, .panel-meta, .contact-list) { clip-path: inset(0 0 100% 0); }
+   link starts to type. (They are named as paragraphs, not as all but the
+   heading, the specs and the contact list: a class change on a panel
+   then restyles the paragraphs in it, not the whole of a post's sheet, a
+   panel too. A list or a figure added to a project's text would need
+   naming here, and in the two rules below, to print with them.) */
+.panel-body:not(.post-body) > p:not(.panel-meta) { clip-path: inset(0 0 100% 0); }
 
-.panel.is-open:not(.is-veiled) .panel-body:not(.post-body) > :not(h2, .panel-meta, .contact-list) {
+.panel.is-open:not(.is-veiled) .panel-body:not(.post-body) > p:not(.panel-meta) {
   clip-path: inset(0);
   transition: clip-path calc(var(--lines, 1) * 40ms) steps(var(--lines, 1), end) var(--delay, 0s);
 }
@@ -825,7 +834,7 @@ type-key.is-struck { visibility: inherit; }
 
 /* (A panel that is leaving keeps all of it in sight until the wave has
    passed, or the next panel has covered it.) */
-.panel.is-leaving .panel-body:not(.post-body) > :not(h2, .panel-meta, .contact-list) { clip-path: inset(0); }
+.panel.is-leaving .panel-body:not(.post-body) > p:not(.panel-meta) { clip-path: inset(0); }
 .panel.is-leaving .contact-list li { visibility: visible; }
 
 /* Contact */
@@ -1045,13 +1054,7 @@ type-key.is-struck { visibility: inherit; }
    It is shown where the window has a column to spare for it (below). */
 .post-contents { display: none; }
 
-.post-contents-label {
-  font-size: var(--fs-label);
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
+.post-contents-label { color: var(--ink-2); }
 
 .post-contents ol { margin-top: 1em; }
 .post-contents li + li { margin-top: 0.5em; }
@@ -1117,7 +1120,6 @@ type-key.is-struck { visibility: inherit; }
     max-width: calc(var(--rail) + var(--gutter) + var(--prose));
     margin-inline: 0;
     margin-bottom: clamp(26px, 5.2vh, 60px);
-    text-wrap: balance;
   }
 
   /* (Its ruler, across rail and text. In one column there is none: the
@@ -1305,10 +1307,6 @@ type-key.is-struck { visibility: inherit; }
 .code-lang {
   display: block;
   margin-top: 0.35em;
-  font-size: var(--fs-label);
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -1388,10 +1386,6 @@ post-demo { display: block; counter-increment: demo; }
   justify-content: space-between;
   gap: 2em;
   margin: 0.35em 0 1.2em; /* (its rule above: see A framed block, under Code) */
-  font-size: var(--fs-label);
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -1416,10 +1410,6 @@ post-demo { display: block; counter-increment: demo; }
   align-items: center;
   gap: 0.9em 2.4em;
   margin-top: 1.3em;
-  font-size: var(--fs-label);
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .demo-controls label { display: inline-flex; align-items: center; gap: 0.9em; color: var(--ink-2); }
@@ -1602,7 +1592,9 @@ post-demo { display: block; counter-increment: demo; }
 
 /* --------------------------------------------------------------------------
    Theme (a view transition): the new palette is typed over the old in a
-   wave of characters that spreads from the switch (js/main.js, js/wave.js)
+   wave of characters that spreads from the switch (js/main.js, js/wave.js).
+   (Out of reach for now, as the light page is; both are kept for its
+   return: see README.)
    -------------------------------------------------------------------------- */
 
 /* The browser holds the page as it was, and over it the page as it now is,
@@ -1636,7 +1628,7 @@ post-demo { display: block; counter-increment: demo; }
    on.) */
 ::view-transition { pointer-events: none; }
 
-/* For the instant the palette switches (js/main.js setTheme). */
+/* For the instant the theme switches (js/main.js setTheme). */
 .is-retheming *, .is-retheming *::before, .is-retheming *::after { transition: none !important; }
 
 /* --------------------------------------------------------------------------

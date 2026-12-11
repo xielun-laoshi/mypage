@@ -61,6 +61,11 @@ const LEVELS = RAMP.length;
 const ROOM = 6e6;
 const COARSEST = 0.6;
 
+/* The canvas may be as large as the screen: its picture is given up this
+   long (ms) after a wave, unless another comes first (one change of panel
+   after another, as ← / → page through projects, keeps it). */
+const LINGER = 3000;
+
 /* How a cell goes through its looks (the pictures in its strip, see
    looksFor), by kind: `rest`, the share of the run it holds the first
    look; `span`, the share it takes to step through the next `count` of
@@ -149,8 +154,9 @@ void main() {
               goes from nothing to all of that; or null where nothing runs
               (reduced motion, no WebGL: `done` has then run already)
       finish()  ends the wave under way at once (its done runs)
-      prepare() makes the GPU's side, and the page's characters, ahead of
-              a first wave, so that it starts at once */
+      prepare(mode) makes the GPU's side, and the page's characters for
+              a kind of wave ("fill" unless named), ahead of a first wave,
+              so that it starts at once */
 export function createWave({ still = false, name = "wipe" } = {}) {
   const canvas = document.createElement("canvas");
   canvas.className = name;
@@ -162,6 +168,7 @@ export function createWave({ still = false, name = "wipe" } = {}) {
   let uniforms = null;
   const strips = new Map(); // the looks, as textures, by kind and palette (see looksFor)
   let run = null;
+  let linger = 0; // (see LINGER)
 
   // The GPU's side goes with its context (a driver reset, say): the wave
   // under way ends there, and that side is made again when a wave is next
@@ -296,9 +303,8 @@ export function createWave({ still = false, name = "wipe" } = {}) {
     run = null;
     done?.(); // (first: a panel shows on the frame its cover goes)
     canvas.hidden = true;
-    // (The canvas may be as large as the screen: its picture is given up
-    // until the next wave.)
-    canvas.width = canvas.height = 1;
+    clearTimeout(linger);
+    linger = setTimeout(() => { canvas.width = canvas.height = 1; }, LINGER);
   }
 
   function start({ rect, mode = "fill", from = "right", ms = 500, palettes = null, ground = null, clock = null, cover = null, done = null }) {
@@ -315,8 +321,12 @@ export function createWave({ still = false, name = "wipe" } = {}) {
     // (The canvas's pixels to a CSS px: the screen's own, or fewer where the place is larger than ROOM.)
     const dpr = native * Math.max(COARSEST, Math.min(1, Math.sqrt(ROOM / (width * height * native * native))));
     const exact = dpr === native;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    // (Sized again only where the last wave's size won't do: the program
+    // draws every pixel before the canvas shows.)
+    clearTimeout(linger);
+    const w = Math.round(width * dpr), h = Math.round(height * dpr);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
     Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
 
     // How far along the wave a place lies (0–1), and how far the wave goes
@@ -388,14 +398,34 @@ export function createWave({ still = false, name = "wipe" } = {}) {
     return { reach, under };
   }
 
+  /** Whether every font of the page has come, the page's face in both its
+      weights among them: the set of fonts says none is on its way, each
+      face says it has loaded, and so does check(). (In some browsers
+      check() passes while a face is still loading.) */
+  function faceIn() {
+    try {
+      const fonts = document.fonts;
+      return fonts.status === "loaded" && [...fonts].every((face) => face.status === "loaded")
+        && [400, 700].every((weight) => fonts.check(`${weight} 9px "Lekton"`));
+    } catch {
+      return false;
+    }
+  }
+
   /** Makes the GPU's side and strikes the page's characters ahead of a
-      first wave (for the palette and grid the page has now). */
-  function prepare() {
+      first wave of a kind, "fill" unless another is named (for the palette
+      and grid the page has now). (A panel leaving goes through them only
+      once the page's face is in, in both its weights, and no font is
+      still on its way (faceIn): struck sooner, in another face, they would
+      stay so. Nor while a wave runs: the strip struck is the one the
+      program reads, in place of the wave's own.) */
+  function prepare(mode = "fill") {
     if (still || !init()) return;
+    if (mode === "clear" && (run || !faceIn())) return;
     const { cell: [cw, ch], palette } = measure();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     try {
-      looksFor("fill", Math.round(cw * dpr), Math.round(ch * dpr), dpr, [palette]);
+      looksFor(mode, Math.round(cw * dpr), Math.round(ch * dpr), dpr, [palette]);
     } catch { /* (struck when the wave runs, then) */ }
   }
 

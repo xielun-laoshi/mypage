@@ -29,7 +29,6 @@
 
 import { FULLSCREEN, createStage, createPrograms, createGlide } from "./stage.js";
 
-const FOV = 0.32; // the lens: half the band's height over the focal length (Topography's)
 const NEAR = 0.06;
 const FAR = 90;
 
@@ -305,15 +304,15 @@ const SHOTS = {
   calm:      { pitch: 44, height: 3.3,   lens: 0.34 },
 };
 /* The landscape is pulled back only as far as the band has room for: on a
-   band of ROOM[0] px or less in height (a phone's on its side, a small
-   window's) it is CLOSE, from ROOM[1] px up it is SHOTS.landscape, and
-   in between in between. A narrow band (a phone's held upright) is seen
-   through a wider lens, which makes everything smaller in the same way:
-   it counts for `narrow` of its width, if that is less than its height.
-   So the nearest blooms keep their petals on a small band. */
+   band of ROOM.span[0] px or less in height (a phone's on its side, a
+   small window's) it is CLOSE, from ROOM.span[1] px up it is
+   SHOTS.landscape, and in between in between. A narrow band (a phone's
+   held upright) is seen through a wider lens, which makes everything
+   smaller in the same way: it counts for `narrow` of its width, if that
+   is less than its height. So the nearest blooms keep their petals on a
+   small band. */
 const CLOSE = { pitch: 20, height: 1.35, lens: 0.32 };
-const ROOM = [280, 440];
-ROOM.narrow = 0.7;
+const ROOM = { span: [280, 440], narrow: 0.7 };
 const RATE = { pitch: 1.9, height: 1.9, lens: 1.9, amplitude: 2.2, opacity: 3.2 };
 
 /* The camera's own motion. It drifts forward (`speed`, m/s), as
@@ -1039,7 +1038,6 @@ bool petal(int species, float s, float phi, float len, float seed, float sb, flo
   half_ = max(half_, 0.62 * texel);
   if (across > half_) return false;
   on.y = sign(fract(turn) - 0.5) * across / half_;
-  // Darker where it meets the next petal, and down in the throat; a broad one ribbed along its length.
   // Darker down in the throat, and toward its edge. Two broad petals meet in a seam (about a character wide, so that it is typed).
   float arc = TAU / n * s * max(sb, 0.25);              // from one petal's middle to the next, here
   seam = form < 0.5 ? smoothstep(0.5 - min(0.36 * uScreen.w * texel / max(arc, 1e-5), 0.3), 0.5, off) * smoothstep(0.12, 0.3, u) : 0.0;
@@ -1434,6 +1432,10 @@ function drift(x, z, k) {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
 
+/* A place of a lattice (the places flowers are rooted at, or the plots), as one number: its key in the maps of
+   what is planted and of the clusters. */
+const keyOf = (i, j) => (i + 32768) * 131072 + (j + 65536);
+
 /* The camera (Topography's). */
 function orient(yaw, pitch) {
   const cp = Math.cos(pitch);
@@ -1444,7 +1446,7 @@ function orient(yaw, pitch) {
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a) => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
-const lens = (aspect, least = FOV) => clamp(0.4877 / aspect, least, 0.6); // (`least`: the lens a wide band is seen through)
+const lens = (aspect, least) => clamp(0.4877 / aspect, least, 0.6); // (`least`: the lens a wide band is seen through)
 
 function viewProjection({ eye, f, r, u }, aspect, wide, out) {
   const t = 1 / wide;
@@ -1498,18 +1500,19 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
      the same place and the same signature (a project's: see set): a
      place's is worked out the first time it comes into reach, and kept.
      `leaving`: those of the signature before, on their way back into the
-     soil; `grown`: those the pointer has brought up; `gusts`: the gusts
-     still blowing, as { x, z, at, wx, wz }. */
+     soil, as { flower, born, dies, pace } (the flower as it stood, and
+     the times it goes by now); `grown`: those the pointer has brought up;
+     `gusts`: the gusts still blowing, as { x, z, at, wx, wz }. */
   const planted = new Map();
   let leaving = [];
   const grown = [];
   const gusts = [];
   const plots = new Map(); // the clusters worked out so far, by plot
-  let signature = { salt: 0, shift: [0, 0], bias: COMPANIES.map(() => 1), since: -1e6 };
+  let signature = { salt: 0, bias: COMPANIES.map(() => 1), since: -1e6 };
   let region = null;    // the stretch of ground the buffer holds: { i0, i1, j0, j1 }
   let stale = true;     // the buffer of those at rest is out of date
   let staleGrown = true;
-  let counts = { rest: 0, grown: 0 };
+  const counts = { rest: 0, grown: 0 };
   let made = 0;         // flowers the pointer has brought up so far
 
   /* GL resources, rebuilt if the context is lost and restored. The field
@@ -1569,9 +1572,9 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
         }
         return vao;
       };
-      const made = { buffer, strands: reading(STRANDS), heads: reading(1) };
+      const strands = reading(STRANDS), heads = reading(1);
       gl.bindVertexArray(null);
-      return made;
+      return { buffer, strands, heads };
     };
     rest = hold();
     extra = hold();
@@ -1643,8 +1646,8 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
   // A framing's numbers on this band (see ROOM).
   function framing(shot) {
     if (shot !== "landscape") return SHOTS[shot];
-    const room = smooth(ROOM[0], ROOM[1], Math.min(size.h, size.w * ROOM.narrow));
-    const fit = (key) => CLOSE[key] + (SHOTS.landscape[key] - CLOSE[key]) * room;
+    const roomy = smooth(ROOM.span[0], ROOM.span[1], Math.min(size.h, size.w * ROOM.narrow));
+    const fit = (key) => CLOSE[key] + (SHOTS.landscape[key] - CLOSE[key]) * roomy;
     return { pitch: fit("pitch"), height: fit("height"), lens: fit("lens") };
   }
 
@@ -1716,7 +1719,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
       signature in force, or null where there is none: the same every
       time. An ellipse, turned its own way. */
   function plot(ci, cj) {
-    const key = (ci + 32768) * 131072 + (cj + 65536);
+    const key = keyOf(ci, cj);
     let found = plots.get(key);
     if (found !== undefined) return found;
     const rnd = (k) => hash(ci, cj, k * 6151 + 977 + signature.salt);
@@ -1832,9 +1835,14 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     };
   }
 
-  /** A flower's numbers, as the shaders read them. */
-  function put(f, at) {
-    data.set([f.x, f.z, f.tall, f.large, f.species, f.seed, f.yaw, f.tilt, f.born, f.dies, f.pace, f.grown, f.leanX, f.leanZ, f.turn, f.far], at * FLOATS);
+  /** A flower's numbers, as the shaders read them (one by one, with no list made for each). One on its way
+      out is given the times it goes by (see resign). */
+  function put(f, at, born = f.born, dies = f.dies, takes = f.pace) {
+    const d = data, o = at * FLOATS;
+    d[o] = f.x; d[o + 1] = f.z; d[o + 2] = f.tall; d[o + 3] = f.large;
+    d[o + 4] = f.species; d[o + 5] = f.seed; d[o + 6] = f.yaw; d[o + 7] = f.tilt;
+    d[o + 8] = born; d[o + 9] = dies; d[o + 10] = takes; d[o + 11] = f.grown;
+    d[o + 12] = f.leanX; d[o + 13] = f.leanZ; d[o + 14] = f.turn; d[o + 15] = f.far;
   }
 
   function reserve(count) {
@@ -1852,23 +1860,38 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const i0 = Math.floor((box.minX - pad) / PITCH), i1 = Math.ceil((box.maxX + pad) / PITCH);
     const j0 = Math.floor((box.minZ + travel - pad) / PITCH), j1 = Math.ceil((box.maxZ + travel + pad) / PITCH);
     region = { i0, i1, j0, j1 };
-    if (planted.size > 60000) planted.clear();
+    // (Past so many places the planting starts again from this stretch. What of it is planted already is kept:
+    // it is what planting it again would give, and is put back in the order planting it would be.)
+    let kept = null;
+    if (planted.size > 60000) {
+      kept = new Map();
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const key = keyOf(i, j), here = planted.get(key);
+          if (here !== undefined) kept.set(key, here);
+        }
+      }
+      planted.clear();
+    }
     let count = 0;
-    const room = (more) => { if ((count + more) * FLOATS > data.length) reserve(count + more + 2048); };
+    const space = (more) => { if ((count + more) * FLOATS > data.length) reserve(count + more + 2048); };
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const key = (i + 32768) * 131072 + (j + 65536);
+        const key = keyOf(i, j);
         let here = planted.get(key);
         if (here === undefined) {
-          here = plantAt(i, j);
-          for (const flower of here || []) {
-            flower.born = signature.since + (signature.since > -1e5 ? 0.45 * flower.turn : 0);
-            if (signature.since > -1e5) flower.pace = 0.55;
+          here = kept?.get(key);
+          if (here === undefined) {
+            here = plantAt(i, j);
+            for (const flower of here || []) {
+              flower.born = signature.since + (signature.since > -1e5 ? 0.45 * flower.turn : 0);
+              if (signature.since > -1e5) flower.pace = 0.55;
+            }
           }
           planted.set(key, here);
         }
         if (!here) continue;
-        room(here.length);
+        space(here.length);
         for (const flower of here) {
           // (One that would not show from anywhere it could be seen from before the next planting is left out.)
           const away = Math.hypot(flower.x, flower.z - travel) - pad - 0.6;
@@ -1877,9 +1900,9 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
         }
       }
     }
-    leaving = leaving.filter((flower) => clock < flower.dies + GROW.wither + 0.1);
-    room(leaving.length);
-    for (const flower of leaving) put(flower, count++);
+    leaving = leaving.filter((going) => clock < going.dies + GROW.wither + 0.1);
+    space(leaving.length);
+    for (const going of leaving) put(going.flower, count++, going.born, going.dies, going.pace);
     gl.bindBuffer(gl.ARRAY_BUFFER, rest.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * FLOATS), gl.DYNAMIC_DRAW);
     counts.rest = count;
@@ -1902,18 +1925,19 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const salt = Math.round(seed[0] * 1000) * 7919 + Math.round(seed[1] * 1000) * 104729;
     if (salt === signature.salt) return;
     if (!jump) {
+      // (Only those in the stretch of ground the buffer holds are worth seeing off: those still going first, then
+      // those that stood, each with the times it goes by.)
+      const near = (z) => Math.abs(z - travel) < range + 2;
+      leaving = leaving.filter((going) => near(going.flower.z));
       for (const here of planted.values()) {
         if (!here || !region) continue;
-        for (const flower of here) leaving.push({ ...flower, dies: clock + 0.3 * flower.turn, pace: 0.5 });
+        for (const flower of here) if (near(flower.z)) leaving.push({ flower, born: flower.born, dies: clock + 0.3 * flower.turn, pace: 0.5 });
       }
-      // (Only those in the stretch of ground the buffer holds are worth seeing off.)
-      leaving = leaving.filter((flower) => Math.abs(flower.z - travel) < range + 2);
     } else leaving = [];
     planted.clear();
     plots.clear();
     signature = {
       salt,
-      shift: [seed[0] * 0.37, seed[1] * 0.53],
       // Each signature has its own mix of the companies.
       bias: COMPANIES.map((_, k) => (salt ? 0.35 + 1.9 * hash(k, salt, 77) : 1)),
       since: jump ? -1e6 : clock,
@@ -1923,20 +1947,20 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
 
   /* A flower's growth and lean, as the shaders work them out (see PLANT):
      for the readout, and for whoever wants to check them. */
-  function grownOf(f, amplitude = look.now.amplitude) {
+  function grownOf(f) {
     const up = ease((clock - f.born) / Math.max(f.pace, 0.01));
     const gone = ease((clock - f.dies) / Math.min(GROW.wither, 1.6 * Math.max(f.pace, 0.3)));
-    return f.grown * up * (1 - gone) * smooth(f.turn * 0.6, f.turn * 0.6 + 0.4, amplitude);
+    return f.grown * up * (1 - gone) * smooth(f.turn * 0.6, f.turn * 0.6 + 0.4, look.now.amplitude);
   }
 
-  function gustAt(f, lag = 0) {
+  function gustAt(f) {
     let lx = 0, lz = 0;
     const high = clamp(f.tall / 0.85, 0, 1);
     for (const g of gusts) {
       const ox = f.x - g.x, oz = f.z - g.z;
       const reach = 1 - smooth(0.5, 1, Math.hypot(ox, oz) / GUST.reach);
       if (reach <= 0) continue;
-      const t = clock - lag - g.at - (((ox * g.wx + oz * g.wz) / GUST.reach) * 0.5 + 0.5) * GUST.sweep;
+      const t = clock - g.at - (((ox * g.wx + oz * g.wz) / GUST.reach) * 0.5 + 0.5) * GUST.sweep;
       if (t <= 0) continue;
       const over = Math.min(t / GUST.rise, 1);
       const back = t - GUST.rise - GUST.hold;
@@ -2063,7 +2087,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const i = Math.floor(x / PITCH), j = Math.floor(z / PITCH);
     for (let dj = -1; dj <= 1; dj++) {
       for (let di = -1; di <= 1; di++) {
-        for (const f of planted.get((i + di + 32768) * 131072 + (j + dj + 65536)) || []) {
+        for (const f of planted.get(keyOf(i + di, j + dj)) || []) {
           if (f.species >= HEADED) continue;
           const dx = f.x - x, dz = f.z - z;
           if (dx * dx + dz * dz < GROW.near * GROW.near) return false;
@@ -2083,7 +2107,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const rnd = (k) => hash(n, 7001, k);
     const cam = camera();
     const eye = [cam.eye[0], cam.eye[1], cam.eye[2] + travel]; // (the camera's place, in the field's own)
-    const born = clock + late + GROW.soon * rnd(16), pace = GROW.pace[0] + (GROW.pace[1] - GROW.pace[0]) * rnd(17);
+    const born = clock + late + GROW.soon * rnd(16), takes = GROW.pace[0] + (GROW.pace[1] - GROW.pace[0]) * rnd(17);
     // (Mostly of the kind the pointer is bringing up just now; some of the company whose ground it is; no
     // ferns, leaves or grass.)
     const company = COMPANIES[(clusterAt(cx, cz).plot || { company: 5 }).company];
@@ -2094,7 +2118,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
       const x = cx + far * Math.cos(round), z = cz + far * Math.sin(round);
       // Rooted so that the point `aim` of the way up it is on the line from the eye to that spot.
       const rooted = (species) => {
-        const f = make(species, x, z, rnd, { born, pace });
+        const f = make(species, x, z, rnd, { born, pace: takes });
         const up = clamp((GROW.aim * f.tall * Math.sqrt(Math.max(1 - f.leanX * f.leanX - f.leanZ * f.leanZ, 0))) / eye[1], 0, 0.85);
         f.x = x + (eye[0] - x) * up - GROW.aim * f.leanX * f.tall;
         f.z = z + (eye[2] - z) * up - GROW.aim * f.leanZ * f.tall;
@@ -2140,7 +2164,12 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const amplitude = clamp(look.now.amplitude, 0, 1);
     const shown = still ? lit.goal : lit.now; // the palette as it is drawn: 0 grays, 1 colours
     const key = unit(MONO.from);
+    // (A program keeps what it is given: one used twice in a frame, for those at rest and for those the pointer
+    // brought up, is given it once.)
+    const sent = new Set();
     const common = (u) => {
+      if (sent.has(u)) return;
+      sent.add(u);
       gl.uniformMatrix4fv(u.uViewProj, false, matrix);
       gl.uniform3fv(u.uEye, cam.eye);
       gl.uniform3fv(u.uForward, cam.f);
@@ -2181,13 +2210,19 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // The mist, behind everything.
+    // The mist, behind everything. (It is a band along the horizon. Where the picture's highest rays, those of its
+    // top row, are more than 0.2 rad below that, as from high above, its light is under 0.03 everywhere, too faint
+    // for strike, which leaves out what is under 1/14: it is not drawn.)
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(plain);
-    let u = programs.use("mist");
-    common(u);
-    gl.uniform2f(u.uLens, t * aspect, t);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    let u;
+    const unseen = Math.max(rayDirection(cam, -1, 1)[1], rayDirection(cam, 0, 1)[1], rayDirection(cam, 1, 1)[1]) < Math.sin(-0.2);
+    if (!unseen) {
+      u = programs.use("mist");
+      common(u);
+      gl.uniform2f(u.uLens, t * aspect, t);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
@@ -2252,7 +2287,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
       travel += DRIFT.speed * pace * dt;
       for (let k = gusts.length - 1; k >= 0; k--) if (clock - gusts[k].at > GUST.life) gusts.splice(k, 1);
       // (The flowers of a signature gone are let go of once the last of them is in the soil.)
-      if (leaving.length && leaving.every((flower) => clock > flower.dies + GROW.wither + 0.1)) {
+      if (leaving.length && leaving.every((going) => clock > going.dies + GROW.wither + 0.1)) {
         leaving = [];
         stale = true;
       }
@@ -2288,7 +2323,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     dirty = false;
     render(camera(), by);
     stage.drawn(clamp(look.now.opacity, 0, 1));
-    if (!shownOnce) shownOnce = true;
+    shownOnce = true;
     // The other set, in an idle moment, where building it holds nothing up (see sets).
     if (!spare && !building) {
       spare = true;
@@ -2407,7 +2442,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
         const steps = Math.ceil(Math.hypot(near.x - far.x, near.z - far.z) / PITCH);
         for (let k = 0; k <= steps; k++) {
           const i = Math.floor((far.x + ((near.x - far.x) * k) / Math.max(steps, 1)) / PITCH), j = Math.floor((far.z + ((near.z - far.z) * k) / Math.max(steps, 1)) / PITCH);
-          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) for (const f of planted.get((i + di + 32768) * 131072 + (j + dj + 65536)) || []) consider(f);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) for (const f of planted.get(keyOf(i + di, j + dj)) || []) consider(f);
         }
       }
       if (!best) return { height: 0 };

@@ -342,10 +342,8 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
   /* GL resources, rebuilt if the context is lost and restored. */
   let programs = null;
   let vao = null;
-  let blank = null;
   let field = null;         // one texel per slat
   let fluid = null;
-  let floatTargets = false;
 
   const stage = createStage(container, {
     canvas,
@@ -363,7 +361,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
   const { gl, size } = stage;
 
   function init() {
-    floatTargets = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+    const floatTargets = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
     if (!floatTargets) throw new Error("Slats needs float render targets for pointer interaction");
     const fluidPass = (fragment) => [FLUID_VERTEX, fragment];
     programs = createPrograms(gl, {
@@ -377,11 +375,9 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
       scale: fluidPass(SCALE),
     });
     vao = gl.createVertexArray();
-    blank = createTarget(gl, 1, 1);
-    field = fluid = null;
+    field = fluid = null; // (made to the canvas's size: see resize and layout)
     fluidDirty = false;
     dirty = true;
-    buildFluid();
   }
 
   const bind = (unit, texture) => {
@@ -389,17 +385,16 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     gl.bindTexture(gl.TEXTURE_2D, texture);
   };
 
-  /** Runs the current program over `target` (the canvas when null). */
+  /** Runs the current program over `target`. */
   function run(target) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.framebuffer : null);
-    gl.viewport(0, 0, target ? target.width : gl.drawingBufferWidth, target ? target.height : gl.drawingBufferHeight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.width, target.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /* --- The fluid (where the GPU can render to floats). */
+  /* --- The fluid. */
 
   function buildFluid() {
-    if (!floatTargets || !programs) return;
     const aspect = size.w / size.h;
     const w = Math.max(8, Math.round(aspect >= 1 ? fluidSize * aspect : fluidSize));
     const h = Math.max(8, Math.round(aspect >= 1 ? fluidSize : fluidSize / aspect));
@@ -588,14 +583,12 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     }
     gl.bindVertexArray(vao);
     gl.disable(gl.BLEND);
-    if (fluid && splats.length) applySplats();
-    const fluidActive = !!fluid && clock < fluidUntil;
-    if (fluid) {
-      if (fluidActive) stepFluid(clamp(dt, 1 / 240, 1 / 30));
-      else if (fluidDirty) {
-        clearFluid();
-        fluidDirty = false;
-      }
+    if (splats.length) applySplats();
+    const fluidActive = clock < fluidUntil;
+    if (fluidActive) stepFluid(clamp(dt, 1 / 240, 1 / 30));
+    else if (fluidDirty) {
+      clearFluid();
+      fluidDirty = false;
     }
     if (still && !dirty) return "rest";
     dirty = false;
@@ -603,8 +596,8 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     const { grid, origin, shape, round, typed: typing } = layout();
     scale = SWELL.scale / (typing ? TYPED_ZOOM : 1);
     let u = programs.use("field");
-    bind(0, fluid ? fluid.velocity.read.texture : blank.texture);
-    bind(1, fluid ? fluid.ink.read.texture : blank.texture);
+    bind(0, fluid.velocity.read.texture);
+    bind(1, fluid.ink.read.texture);
     gl.uniform1i(u.tVelocity, 0);
     gl.uniform1i(u.tInk, 1);
     gl.uniform2f(u.uSize, size.w, size.h);
@@ -621,7 +614,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
     gl.uniform1f(u.uPerspective, look.now.perspective);
     gl.uniform1f(u.uFog, look.now.fog);
     gl.uniform1f(u.uIntro, 1); // (page) the page brings the wall in
-    gl.uniform2f(u.uFluidTexel, fluid ? 1 / fluid.width : 1, fluid ? 1 / fluid.height : 1);
+    gl.uniform2f(u.uFluidTexel, 1 / fluid.width, 1 / fluid.height);
     gl.uniform1f(u.uFluid, fluidActive ? 1 : 0);
     gl.uniform1f(u.uInk, CURSOR.strength);
     gl.uniform1f(u.uLean, 0);
@@ -695,7 +688,6 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
   function release() {
     programs?.dispose();
     gl.deleteVertexArray(vao);
-    blank?.dispose();
     field?.dispose();
     disposeFluid();
   }
@@ -728,7 +720,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
 
     /** Moving over the band pushes the fluid along the pointer's path. */
     setPointer(x, y, active) {
-      if (!fluid || still || !active) {
+      if (still || !active) {
         pointer.tracked = false;
         return;
       }
@@ -742,7 +734,7 @@ export function mount(container, { canvas, theme = "dark", still = false, dense 
 
     /** A click throws a splash. */
     ripple(x, y) {
-      if (!fluid || still) return;
+      if (still) return;
       splashTurn += 2.39996;
       queue(x / size.w, 1 - y / size.h, 0, 0, splashTurn);
     },

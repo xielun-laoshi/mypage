@@ -4,8 +4,9 @@
    between framings (an edge-on line, an oblique landscape, a top-down
    texture, a calm overview); the pointer lifts the surface under it and
    clicks send ripples through it. Plain WebGL: one program, one draw call.
-   It is the first of the band's backgrounds: js/background.js switches
-   between them, and mount() (at the end) gives it their common interface.
+   It is the first of the band's backgrounds, and the one that stands in
+   where those offered can't run: js/background.js switches between them,
+   and mount() (at the end) gives it their common interface.
    ========================================================================== */
 
 /* The plane, in world units: x across (±halfWidth), y into the distance
@@ -723,7 +724,7 @@ export function createField(canvas, { theme = "dark", still = false, dense = tru
         units) and height, or null when the point misses the plane. */
     sample(x, y) {
       if (!matrices) updateCamera();
-      const hit = intersectPlane(matrices, camera, x / size.w, y / size.h);
+      const hit = intersectPlane(matrices, x / size.w, y / size.h);
       if (!hit) return null;
       const [px, py] = hit;
       const halfWidth = (PLANE.halfWidth + Math.max(py - PLANE.fanFrom, 0) * PLANE.fan) * spread;
@@ -797,7 +798,7 @@ function cameraMatrices({ elevation, distance, target, fov }, aspect) {
 
 /** Ray from the camera through normalized screen point (sx, sy), hit with
     the flat plane. Returns plane coordinates [across, into] or null. */
-function intersectPlane({ eye, x, y, z, f, aspect }, camera, sx, sy) {
+function intersectPlane({ eye, x, y, z, f, aspect }, sx, sy) {
   const ndcX = sx * 2 - 1;
   const ndcY = 1 - sy * 2;
   // Direction in world space: camera basis, looking down -z.

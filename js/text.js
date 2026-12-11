@@ -44,10 +44,10 @@ function framePeriod() {
 /** Starts striking `count` keys about `speed` ms apart, beginning `delay` ms
     from now. The pace snaps to the display: whole or half keys per frame
     when fast, one key every whole number of frames when slow, so the rhythm
-    never stutters. `strike(from, to)` shows keys [from, to); `done` runs on
-    the frame the last one lands, `stop` if the run is cut short. Returns
+    never stutters. `strike(from, to)` shows keys [from, to); `end` runs on
+    the frame the last one lands, or when the run is cut short. Returns
     when (ms from now) the last key lands. */
-function startRun(el, { delay, speed, count, strike, done = () => {}, stop = () => {} }) {
+function startRun(el, { delay, speed, count, strike, end }) {
   const period = framePeriod();
   const perFrame = period / speed;
   const rate = perFrame >= 1 ? Math.round(perFrame * 2) / 2 : 1 / Math.round(1 / perFrame);
@@ -68,9 +68,9 @@ function startRun(el, { delay, speed, count, strike, done = () => {}, stop = () 
       struck = Math.max(struck, due);
       if (struck < count) return;
       runs.delete(el);
-      done();
+      end();
     },
-    stop,
+    end,
   };
   runs.set(el, run);
   wake();
@@ -85,16 +85,17 @@ export function cut(el) {
   const run = runs.get(el);
   if (!run) return;
   runs.delete(el);
-  run.stop();
+  run.end();
 }
 
 /** Sets `el` up to be typed, keeping its markup (<br>, spans): a copy of
     the content stands in, with every character a key (a <type-key>, hidden
     until struck; see main.css). Assistive tech reads a hidden full copy
-    meanwhile, so a heading focused mid-typing is announced whole. Returns
-    the keys, and `restore`, which puts the element's own nodes back; or
-    null if it has nothing to type (it is then left as it is). */
-function keyed(el) {
+    meanwhile, so a heading focused mid-typing is announced whole. The keys
+    start out with the class `cls`, if one is given. Returns the keys, and
+    `restore`, which puts the element's own nodes back; or null if it has
+    nothing to type (it is then left as it is). */
+function keyed(el, cls) {
   const original = [...el.childNodes];
   const copy = document.createElement("type-text");
   copy.setAttribute("aria-hidden", "true");
@@ -111,6 +112,7 @@ function keyed(el) {
       if (/\s/.test(char)) { space += char; continue; }
       if (space) { run.append(space); space = ""; }
       const key = document.createElement("type-key");
+      if (cls) key.className = cls;
       key.textContent = char;
       keys.push(key);
       run.append(key);
@@ -139,8 +141,7 @@ export function typeIn(el, { delay = 0, speed = 12, still = false } = {}) {
     speed,
     count: keys.length,
     strike: (from, to) => { for (let i = from; i < to; i++) keys[i].className = "is-struck"; },
-    done: restore,
-    stop: restore,
+    end: restore,
   });
 }
 
@@ -150,23 +151,20 @@ export function typeIn(el, { delay = 0, speed = 12, still = false } = {}) {
     moment, or when the run is cut short). Returns the time (ms) until then. */
 export function strikeOut(el, { delay = 0, speed = 6, still = false, done = () => {} } = {}) {
   cut(el);
-  const set = still ? null : keyed(el);
+  const set = still ? null : keyed(el, "is-struck");
   if (!set) {
     done();
     return 0;
   }
   const { keys, restore } = set;
-  for (const key of keys) key.className = "is-struck";
-  const end = () => {
-    restore();
-    done();
-  };
   return startRun(el, {
     delay,
     speed,
     count: keys.length,
     strike: (from, to) => { for (let i = from; i < to; i++) keys[keys.length - 1 - i].className = ""; },
-    done: end,
-    stop: end,
+    end: () => {
+      restore();
+      done();
+    },
   });
 }

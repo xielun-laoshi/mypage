@@ -15,7 +15,7 @@ This is the sourcecode for my personal website.
 | `js/frame.js` | The frame typed to match: the rulers on the axes and their carets on the band's grid, the panels' typed edge, the name lettered in the band's characters, and the frame's moves as stairs a character at a time; and the band's own height, a whole count of rows that reaches from ruler to ruler |
 | `js/wave.js` | The waves typed over the page, drawn by the GPU: a panel's place filling with the band's characters cell by cell, the wave that takes a panel as it passes, and a change of theme turning the whole page over from the switch |
 | `js/clearing.js` | Where the band's characters make way for the words set over it (the caption, the readout, the row pointed at): every cell's distance from the letters' own ink, and which words the band gathers at where the pointer is on them (a list's row) |
-| `js/stage.js` | WebGL 2 lifecycle and framing helpers, loaded only with an alternate background |
+| `js/stage.js` | WebGL 2 lifecycle and framing helpers for the flower field (preloaded with the page) and the hidden Slats and Topography |
 | `js/slats.js`, `js/topography.js` | Plain-JS ports of React Bits Micro Slats and Topography |
 | `js/flowers.js` | The Flower Field background: a meadow of flowers modelled one by one (stem, leaves and a bloom of one of thirteen kinds), planted in clusters, the camera that drifts over it and turns a little with the pointer, the flowers that come up under the pointer (more the longer it stays), the band of wind a press sends through them, the change between Mono and Color, and Mono's own grays and light; drawn out of sight as a picture in parts for the screen to type |
 | `js/cursor.js` | The elastic cursor: a ring typed in characters on the page's grid |
@@ -55,9 +55,10 @@ saved is left as it was. The bottom-right corner offers the two palettes,
 background (key `palette`; Color for a new visitor): the page in one ink,
 or with the flower field's colors, which a post's charts take too. Waves
 has none, so where it stands in, Mono / Color changes only the charts.
-The other backgrounds' code is fetched in an idle
-moment after the intro (not with Save-Data on), and each is built the first
-time it is chosen, or when the pointer rests on its name. A change takes
+The code of any other background offered is fetched in an idle moment
+after the intro (none is now: the flower field's comes with the page; and
+not with Save-Data on), and each is built the first time it is chosen, or
+when the pointer rests on its name. A change takes
 1.5 s (950 ms where the canvases are shown instead, see below), and a new
 choice can overtake it midway. The background leaving is
 paused and kept for 30 s, so it can come straight back, then released.
@@ -401,12 +402,12 @@ picture in parts (`PARTS`, `OWN` in `js/ascii.js`):
 - **A project's signature** plants the field anew, with its own mix of
   the kinds: the flowers that stand go back into the soil and others come
   up, each in its turn, in about a second.
-- **Loading.** The field is code alone. It, and what types it (four
-  shader programs of its own, four of the screen's, a strip of its
-  characters), are fetched and built when it is first chosen, or when the
-  pointer rests on its name; a visitor who never chooses it pays for none
-  of it, and the other three backgrounds are typed by the very programs
-  they were typed by before. Its own programs come as sets (`sets` in
+- **Loading.** The field is code alone, and its code comes with the page
+  (`index.html` preloads `js/flowers.js` and `js/stage.js`). What types
+  it (four shader programs of its own, four of the screen's, a strip of
+  its characters) is built as it is first shown. Waves, where it stands
+  in for the field, is typed by the very programs it was typed by before
+  the field came. Its own programs come as sets (`sets` in
   `js/flowers.js`). Color's four hold nothing of Mono: they are what they
   were before Mono had a light of its own, and are built as fast. Mono's
   four also draw the change between the palettes. Only the set of the
@@ -704,9 +705,11 @@ export default function mount(stage, demo) {
   // Fill `stage`, an empty element: a canvas, text, controls, anything.
   // demo.running    draw only while true: the sheet is open, the demo in view
   // demo.theme      "dark" or "light" (or style with var(--ink), var(--bg))
-  // demo.reduced    the reader asked for less motion: show a still state
   // demo.width, demo.height   the stage, in CSS px
   // demo.watch(fn)  fn(demo) runs whenever any of those change
+  // demo.reduced    the reader asked for less motion: show a still state
+  //                 (as asked when the demo is made: it is made afresh
+  //                 each time its sheet opens)
   // demo.signal     aborts when the demo is put away
   return () => { /* clean up */ };
 }
@@ -731,9 +734,13 @@ What the page costs while it is open is the band's animation, and little
 else. What keeps that down, and what to keep in mind when changing it:
 
 - **Frames.** A background at rest draws at most about 105 times a second
-  (every other frame on a 120 Hz screen); the typed screen draws every
-  frame, since each cell's light follows its picture gradually. Hidden
-  tabs draw nothing, and neither does the band while a sheet covers it.
+  (every other frame on a 120 Hz screen). The typed screen draws on every
+  frame on which a picture changes, or on which its cells' light is still
+  following one (the light follows gradually). The flower field's own
+  cells keep no light to follow, so with it alone in view the screen
+  draws only the frames the field draws: half of them at rest on a 120 Hz
+  screen (`unlit` in `js/ascii.js`). Hidden tabs draw nothing, and
+  neither does the band while a sheet covers it.
 - **Points.** Waves draws only the rows of its plane that can be in sight
   (`rowsInSight` in `js/field.js`). Seen from above, under the lists and
   the panels, that is about half of them; on home all of them can be, and
@@ -789,7 +796,10 @@ else. What keeps that down, and what to keep in mind when changing it:
   stylesheet stops every animation the moment that is turned on, and the
   cursor's timer does the same.)
 - **What runs seldom is never warm.** The clearing measures a row's words
-  once in a while, 10 to 20 ms each time (`measure` in `js/clearing.js`).
+  the first time it is pointed at, 10 to 20 ms (`measure` in
+  `js/clearing.js`; a word that stands as it stood at one of its last two
+  measures gets that one's result back, so a row pointed at again, or the
+  readout while a list scrolls under it, costs next to nothing).
   A new branch inside its loops, taken for a list's rows only, had the
   browser throw its compiled loops away the first time a row was met:
   10 ms more, in the very task a pointer or a closing post waits on. What

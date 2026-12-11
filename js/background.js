@@ -13,7 +13,7 @@
    out of sight, and one screen sets them in characters on a single grid.
    A change runs in the characters alone: both pictures go on as they are,
    and the cells turn over from one to the other in drifts, each through
-   the characters between (see LIGHT in js/ascii.js), on a cross-fade's
+   the characters between (see lightPass in js/ascii.js), on a cross-fade's
    clock. It can be overtaken: every picture heads for its place from
    wherever it is, so the screen follows the latest choice without a jump
    and without a queue. A background out of sight is paused, and stays
@@ -30,10 +30,12 @@
 import { mount as mountField } from "./field.js";
 import { createScreen, RATIO, ownScale, ownCell } from "./ascii.js";
 
-/* In the order the switch lists them. The field ships with the page; the
-   others load the first time they are asked for. `hidden`: kept, but not
-   offered: it has no place in the switch, is never fetched ahead or built
-   ahead, and a visit that had chosen it opens on the first mode offered.
+/* In the order the switch lists them. The field ships with the page, as
+   does the flower field (index.html preloads it: where WebGL 2 runs, the
+   page opens on it); the others load the first time they are asked for.
+   `hidden`: kept, but not offered: it has no place in the switch, is never
+   fetched ahead or built ahead, and a visit that had chosen it opens on
+   the first mode offered.
    `fallback`: hidden, and shown where no mode offered can run here (no
    WebGL 2, or the one offered fails); it is never kept as the visitor's
    choice. `webgl2`: the mode needs WebGL 2, so a device without it
@@ -84,8 +86,8 @@ const PALETTES = ["color", "mono"];
 const KEY = "background"; // the visitor's choice, in localStorage
 const PALETTE_KEY = "palette"; // and their palette, kept apart from it
 const SHIFT = 900;        // ms a change of palette takes a picture in view that has colours (see LIGHT in js/flowers.js)
-const FADE = 950;         // ms, on --ease-in-out: the theme sweep's timing
-const TYPED_FADE = 1500;  // ms, linear: typed, a change runs through the cells evenly (see LIGHT in js/ascii.js)
+const FADE = 950;         // ms, on --ease-in-out: where the canvases are shown instead, a change cross-fades them (see untype)
+const TYPED_FADE = 1500;  // ms, linear: typed, a change runs through the cells evenly (see lightPass in js/ascii.js)
 const RETYPE = 900;       // ms a new signature takes to be typed over the old
 const LINGER = 30000;     // ms a background out of sight stays built
 const TYPED = true;       // set the band in characters (false: show the canvases)
@@ -445,6 +447,8 @@ export function createBackground(container, { canvas, theme = "dark", still = fa
 
     /** Fetches every background's code ahead of its first use. */
     preload() {
+      // (Every one offered: a hidden one is never fetched ahead, and the
+      // one shown first is in already.)
       for (const mode of modes) Promise.resolve().then(mode.load).catch(() => {});
     },
 
@@ -455,7 +459,7 @@ export function createBackground(container, { canvas, theme = "dark", still = fa
     },
 
     /** Glides every background in view toward a framing (see mount
-        above); its `contrast`, if any, is the typed screen's (see TYPED in
+        above); its `contrast`, if any, is the typed screen's (see typedPass in
         js/ascii.js), which follows on the same rate as the opacity. */
     set(goal = {}, how = {}) {
       // Typed, a new signature (a project's) is typed over the old one:
