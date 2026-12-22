@@ -88,14 +88,19 @@ export function cut(el) {
   run.end();
 }
 
+/** Stop typing in a list as soon as it leaves the screen. */
+export function cutWithin(root) {
+  for (const el of runs.keys()) if (root.contains(el)) cut(el);
+}
+
 /** Sets `el` up to be typed, keeping its markup (<br>, spans): a copy of
-    the content stands in, with every character a key (a <type-key>, hidden
-    until struck; see main.css). Assistive tech reads a hidden full copy
+    the content stands in, with a <type-key> for each character or group
+    (hidden until struck, see main.css). Assistive tech reads a hidden full copy
     meanwhile, so a heading focused mid-typing is announced whole. The keys
     start out with the class `cls`, if one is given. Returns the keys, and
     `restore`, which puts the element's own nodes back; or null if it has
     nothing to type (it is then left as it is). */
-function keyed(el, cls) {
+function keyed(el, cls, groupSize = 1) {
   const original = [...el.childNodes];
   const copy = document.createElement("type-text");
   copy.setAttribute("aria-hidden", "true");
@@ -105,19 +110,19 @@ function keyed(el, cls) {
   const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
   const texts = [];
   while (walker.nextNode()) texts.push(walker.currentNode);
+  // Leave whitespace alone so the lines wrap naturally. A group ends
+  // at the next space even if it has room for more letters.
+  const parts = new RegExp(`\\s+|\\S{1,${groupSize}}`, "gu");
   for (const text of texts) {
     const run = document.createDocumentFragment();
-    let space = ""; // whitespace stays plain text, so lines wrap as they will
-    for (const char of text.data) {
-      if (/\s/.test(char)) { space += char; continue; }
-      if (space) { run.append(space); space = ""; }
+    for (const part of text.data.match(parts) ?? []) {
+      if (/^\s/.test(part)) { run.append(part); continue; }
       const key = document.createElement("type-key");
       if (cls) key.className = cls;
-      key.textContent = char;
+      key.textContent = part;
       keys.push(key);
       run.append(key);
     }
-    if (space) run.append(space);
     text.replaceWith(run);
   }
   if (!keys.length) return null;
@@ -131,9 +136,9 @@ function keyed(el, cls) {
 
 /** Types the text of `el` in, a key at a time; its own nodes return as the
     last key lands. Returns the time (ms) until then. */
-export function typeIn(el, { delay = 0, speed = 12, still = false } = {}) {
+export function typeIn(el, { delay = 0, speed = 12, groupSize = 1, still = false } = {}) {
   cut(el);
-  const set = still ? null : keyed(el);
+  const set = still ? null : keyed(el, "", groupSize);
   if (!set) return 0;
   const { keys, restore } = set;
   return startRun(el, {

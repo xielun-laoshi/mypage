@@ -64,7 +64,7 @@ const same = (a, b) => a.length === b.length && a.every((value, i) => value === 
     makes way for are ones the band gathers at (see add). With `still`
     (reduced motion) nothing sweeps. Returns
       setGrid(layout)   the screen's grid (layout in js/ascii.js; null: none)
-      add(el, { marks, gather }) words that lie over the band; `marks` maps
+      add(el, { marks, gather, title }) words over the band; `marks` maps
                         a selector to the character its matches show (a
                         cursor's, say, which is not text). With `gather`,
                         the band gathers at these words where the pointer
@@ -103,9 +103,14 @@ export function createClearing({ band, apply, still = false }) {
   /** Every character of a word's element as it stands: its box (px), what
       it shows, and the type it is set in (its own element's: a row's
       number, title and specs differ). */
-  function glyphsOf({ el, marks }) {
+  function glyphsOf({ el, marks, title }) {
     const glyphs = [];
     const types = new Map();
+    // A row's title is already moving when the pointer enters it. Aim
+    // the clearing at its destination even on a mid-flight reversal.
+    // This is the same half-em indent as .row-title in main.css.
+    const style = title && getComputedStyle(title);
+    const shift = style ? parseFloat(style.fontSize) / 2 - (parseFloat(style.translate) || 0) : 0;
     const typeOf = (element) => {
       if (!types.has(element)) {
         const style = getComputedStyle(element);
@@ -124,6 +129,7 @@ export function createClearing({ band, apply, still = false }) {
       const { data, parentElement } = walker.currentNode;
       // (A key being typed is set in the type of what holds it.)
       const type = typeOf(parentElement.localName === "type-key" ? parentElement.parentElement : parentElement);
+      const offset = shift && title.contains(parentElement) ? shift : 0;
       for (let i = 0; i < data.length; i++) {
         const code = data.charCodeAt(i);
         if (code <= 32 || code === 160 || (code >= 0xdc00 && code <= 0xdfff)) continue; // (space, or the second half of a pair)
@@ -132,6 +138,7 @@ export function createClearing({ band, apply, still = false }) {
         range.setEnd(walker.currentNode, i + (pair ? 2 : 1));
         const box = range.getBoundingClientRect();
         if (!box.width || !box.height) continue;
+        if (offset) box.x += offset;
         const shown = data.slice(i, i + (pair ? 2 : 1));
         glyphs.push({ shown: type.upper ? shown.toUpperCase() : shown, box, type });
       }
@@ -442,10 +449,10 @@ export function createClearing({ band, apply, still = false }) {
       refresh();
     },
 
-    add(el, { marks = {}, gather = false } = {}) {
-      const word = { el, marks, gather: gather ? 1 : 0, stamp: null, kept: [], shown: false, sweep: null, stale: false };
+    add(el, { marks = {}, gather = false, title = null } = {}) {
+      const word = { el, marks, title, gather: gather ? 1 : 0, stamp: null, kept: [], shown: false, sweep: null, stale: false };
       words.push(word);
-      const turn = (shown, opening, { delay = 0, over = 0, cursor = false }) => {
+      const turn = (shown, opening, { delay = 0, over = 0, cursor = false, defer = false }) => {
         word.shown = shown;
         word.stale = false;
         const timed = !still && (delay > 0 || over > 0);
@@ -459,7 +466,8 @@ export function createClearing({ band, apply, still = false }) {
           rect = band.getBoundingClientRect();
           measure(word); // as they stand now
         }
-        update();
+        // Switching rows applies both changes in the incoming row's show().
+        if (!defer) update();
       };
       return {
         show: (how = {}) => turn(true, true, how),

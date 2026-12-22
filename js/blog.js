@@ -99,6 +99,7 @@ const nameOf = (text) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu
 
 /* The demos on the page (see the note above), and the frame they share. */
 const demos = new Set();
+const demoFolders = new WeakMap();
 
 class PostDemo extends HTMLElement {
   connectedCallback() {
@@ -163,7 +164,14 @@ class PostDemo extends HTMLElement {
     const { stage } = this;
     this.state.textContent = "Loading";
     try {
-      const module = await import(new URL(this.getAttribute("src"), document.baseURI).href);
+      // Only load modules inside the owning post's folder. Resolve both
+      // paths against the page itself, independent of HTML in the post.
+      const folder = demoFolders.get(this.closest(".post"));
+      const url = new URL(this.getAttribute("src") || "", location.href);
+      if (!folder || !url.href.startsWith(folder) || !/\.m?js$/i.test(url.pathname)) {
+        throw new Error("A demo must be a JavaScript module in the post's folder.");
+      }
+      const module = await import(url.href);
       if (signal.aborted) return;
       const mount = module.default || module.mount;
       if (typeof mount !== "function") throw new Error("the module exports no mount function");
@@ -244,6 +252,7 @@ export function createBlog(into, { column = (x) => x } = {}) {
     const el = post.el = document.createElement("article");
     el.className = "panel post";
     el.id = `post-${post.slug}`;
+    demoFolders.set(el, new URL(post.folder, location.href).href);
     el.setAttribute("aria-labelledby", `${el.id}-title`);
     const prev = posts[(post.index + posts.length - 1) % posts.length];
     const next = posts[(post.index + 1) % posts.length];

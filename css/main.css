@@ -233,11 +233,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
    Frame: masthead, axes, band, footer
    -------------------------------------------------------------------------- */
 
-/* The name floats centered in the band above the top axis (the controls,
-   by contrast, sit on the axes): typed caps, spaced like a label. With
-   scripts, js/frame.js sets it in the band's characters (.name-art): its
-   capitals drawn large and each cell struck with the character of matching
-   ink, on the band's columns. */
+/* The name sits in the middle of the margin above the top ruler.
+   js/frame.js sets the capitals in five rows of the band's characters. */
 .name {
   position: fixed;
   z-index: 40;
@@ -287,15 +284,17 @@ a, button { -webkit-tap-highlight-color: transparent; }
   color: var(--ink-2);
 }
 
-/* Typed brackets mark a choice: struck faint under the pointer, `[` and
-   then `]` (as two keys); the current view, the background chosen and the
-   palette in use stand in them. Nothing slides or fades: a label lights or
-   dims at once, as a typed one would. (Each pair is measured from the
-   text, not the chip, a space either side; neither is read out with the
-   label.) */
+/* The brackets sit a space outside each label. Their ink changes without
+   shifting the text or its hit area. */
 .nav a, .mode button, .theme button, .panel-close, .panel-steps a {
   position: relative;
   display: inline-block;
+  transition: color 120ms ease-out, opacity 100ms ease-out;
+}
+
+:is(.nav a, .mode button, .theme button, .panel-close, .panel-steps a):active {
+  opacity: 0.7;
+  transition-duration: 0s;
 }
 
 :is(.nav a, .mode button, .theme button)::before,
@@ -305,6 +304,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   letter-spacing: 0;
   color: var(--ink-3);
   opacity: 0;
+  transition: opacity 120ms ease-out, color 120ms ease-out;
 }
 
 :is(.nav a, .mode button, .theme button)::before {
@@ -324,10 +324,6 @@ a, button { -webkit-tap-highlight-color: transparent; }
 :is(.mode, .theme) button[aria-pressed="true"]::after {
   opacity: 1;
   color: currentColor;
-}
-
-:is(.nav a, .mode button, .theme button):is([aria-current], [aria-pressed="true"], :hover)::after {
-  transition: opacity 0s 0.07s; /* the second key */
 }
 
 :is(.mode, .theme) button[aria-pressed="false"] { color: var(--ink-2); }
@@ -504,8 +500,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .theme { right: var(--edge); }
 
 /* --------------------------------------------------------------------------
-   Typing (js/text.js typeIn): while an element types itself in, each
-   character is a key, hidden until it is struck. Keys are custom elements
+   Typing (js/text.js typeIn): a key holds a character or a short group
+   of letters, hidden until it is struck. Keys are custom elements
    (<type-key>), so no rule written for the page's spans can restyle them.
    -------------------------------------------------------------------------- */
 
@@ -522,11 +518,13 @@ type-key.is-struck { visibility: inherit; }
    rows outside the band entirely. */
 .index {
   --ghost: 0.15;
+  --row-motion: 160ms ease-out;
   position: fixed;
   z-index: 5;
   inset: 0;
   padding: calc(var(--line) + clamp(28px, 7vh, 72px)) 2vw calc(var(--line) + 30vh) var(--edge);
   overflow-y: auto;
+  scroll-padding-block: calc(var(--line) + 1em);
   overscroll-behavior: contain;
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(rgb(0 0 0 / var(--ghost)) var(--line), #000 var(--line),
@@ -550,7 +548,7 @@ type-key.is-struck { visibility: inherit; }
   display: grid;
   grid-template-columns: 4.4em 1fr;
   align-items: baseline;
-  transition: opacity 0.16s steps(2, end);
+  transition: opacity var(--row-motion);
 }
 
 .row-no {
@@ -559,16 +557,16 @@ type-key.is-struck { visibility: inherit; }
   white-space: nowrap;
 }
 
-/* An arrow types out of the number toward the active/hovered title, a key
-   at a time (clipped, so it types without relayout), and as its point lands
-   the title steps over by a character, as a typed line is indented. Both go
-   at once. */
+/* The arrow and the title travel together. Keep the transition on both
+   resting elements so a quick change of direction reverses in place. */
 .row-no::after {
   content: "->";
   content: "->" / "";
   display: inline-block;
   margin-left: 0.6em;
-  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  translate: -0.6em;
+  transition: translate var(--row-motion), opacity var(--row-motion);
 }
 
 /* (A size under the title scale, near a panel's heading: the name in the
@@ -578,10 +576,9 @@ type-key.is-struck { visibility: inherit; }
   display: block;
   font: 400 calc(0.72 * var(--fs-title)) / 1.15 var(--type);
   text-wrap: balance;
+  translate: 0;
+  transition: translate var(--row-motion);
 }
-
-.row.is-active .row-no::after, .row-link:hover .row-no::after { transition: clip-path 0.24s steps(2, end); }
-.row.is-active .row-title, .row-link:hover .row-title { transition: transform 0.24s steps(1, end); }
 
 .row-meta {
   grid-column: 2;
@@ -604,29 +601,18 @@ type-key.is-struck { visibility: inherit; }
   color: var(--ink-2);
 }
 
-/* Titles type themselves in (js/main.js); numbers and specs are struck in
-   after them, row by row. */
-.row-no, .row-meta, .row-summary { opacity: 0; }
+.row-no, .row-meta { transition: color var(--row-motion); }
 
-[data-view="projects"] .index[data-list="projects"] :is(.row-no, .row-meta, .row-summary),
-[data-view="blogs"] .index[data-list="blogs"] :is(.row-no, .row-meta, .row-summary) {
-  opacity: 1;
-  transition: opacity 0s calc(0.3s + var(--i) * 0.07s);
-}
+/* One Lekton character, also used when measuring the clearing. */
+.row:is(.is-active, .is-preview) .row-title { translate: 0.5em; }
+.row:is(.is-active, .is-preview) .row-no::after { opacity: 1; translate: 0; }
+.row:is(.is-active, .is-preview) .row-no, .row.is-preview .row-meta { color: var(--ink); }
+/* Focus can arrive before the number. Start both movements together. */
+.row:has(.row-no > type-text) .row-title { translate: 0; }
+.row:has(.row-no > type-text) .row-no::after { opacity: 0; translate: -0.6em; }
 
-.row.is-active .row-title { transform: translateX(0.5em); }
-.row.is-active .row-no::after { clip-path: inset(0); }
-.row.is-active .row-no { color: var(--ink); }
-/* With a project open the other rows recede, but not the one under the
-   pointer: hovering lights a row the same way before and after. */
-[data-overlay="project"] .row:not(.is-active) .row-link:not(:hover) { opacity: 0.32; }
-
-@media (hover: hover) {
-  .index-list.has-hover .row-link:not(:hover, :focus-visible) { opacity: 0.32; }
-  .row-link:hover .row-title { transform: translateX(0.5em); }
-  .row-link:hover .row-no::after { clip-path: inset(0); }
-  .row-link:hover .row-no, .row-link:hover .row-meta { color: var(--ink); }
-}
+[data-overlay="project"] .row:not(.is-active, .is-preview) .row-link,
+.index-list.has-hover .row:not(.is-preview) .row-link { opacity: 0.32; }
 
 /* --------------------------------------------------------------------------
    Panels (a project, contact): full-height sheets under the frame; their
@@ -707,8 +693,12 @@ type-key.is-struck { visibility: inherit; }
    (`[ x CLOSE ]`, hung outside it, so nothing moves), and the steps'
    arrows grow a dash (`<--`, `-->`). */
 .panel-close::before {
-  content: "x ";
-  content: "x " / "";
+  content: "[ x ";
+  content: "[ x " / "";
+  display: inline-block;
+  margin-left: -1.24em;
+  clip-path: inset(0 0 0 1.24em);
+  transition: clip-path 120ms ease-out;
   white-space: pre;
   text-transform: none;
 }
@@ -720,17 +710,28 @@ type-key.is-struck { visibility: inherit; }
   left: 100%;
   white-space: pre;
   opacity: 0;
+  transition: opacity 120ms ease-out;
 }
 
 @media (hover: hover) {
-  .panel-close:hover::before {
-    content: "[ x ";
-    content: "[ x " / "";
-    margin-left: -1.24em; /* (the "[ " hangs left: the x stays put) */
+  .panel-close:hover::before { clip-path: inset(0); }
+  .panel-close:hover::after { opacity: 1; }
+  .panel-steps a span[aria-hidden] {
+    display: inline-block;
+    position: relative;
+    transition: translate 120ms ease-out;
   }
-  .panel-close:hover::after { opacity: 1; transition: opacity 0s 0.07s; }
-  .panel-steps a:first-child:hover span::after { content: "-"; }
-  .panel-steps a:last-child:hover span::before { content: "-"; }
+  .panel-steps a span[aria-hidden]::after {
+    content: "-";
+    position: absolute;
+    left: 100%;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+  .panel-steps a:last-child span[aria-hidden]::after { left: -0.62em; }
+  .panel-steps a:hover span[aria-hidden]::after { opacity: 1; }
+  .panel-steps a:first-child:hover span[aria-hidden] { translate: -0.62em; }
+  .panel-steps a:last-child:hover span[aria-hidden] { translate: 0.62em; }
 }
 
 .panel-scroll {
@@ -783,8 +784,8 @@ type-key.is-struck { visibility: inherit; }
 .panel-meta::before { margin-bottom: 0.6em; }
 .panel-meta::after  { margin-top: 0.6em; }
 
-.panel.is-open:not(.is-veiled) .panel-meta::before,
-.panel.is-open:not(.is-veiled) .panel-meta::after { animation: type-rule 0.45s steps(24, end) var(--delay, 0s) backwards; }
+.panel:is(.is-open, .is-leaving):not(.is-veiled) .panel-meta::before,
+.panel:is(.is-open, .is-leaving):not(.is-veiled) .panel-meta::after { animation: type-rule 0.45s steps(24, end) var(--delay, 0s) backwards; }
 
 @keyframes type-rule {
   from { clip-path: inset(0 100% 0 0); }
@@ -820,22 +821,19 @@ type-key.is-struck { visibility: inherit; }
    naming here, and in the two rules below, to print with them.) */
 .panel-body:not(.post-body) > p:not(.panel-meta) { clip-path: inset(0 0 100% 0); }
 
-.panel.is-open:not(.is-veiled) .panel-body:not(.post-body) > p:not(.panel-meta) {
+/* Keep the same printing timeline while a wave passes over the panel,
+   including when that wave changes direction. */
+.panel:is(.is-open, .is-leaving):not(.is-veiled) .panel-body:not(.post-body) > p:not(.panel-meta) {
   clip-path: inset(0);
   transition: clip-path calc(var(--lines, 1) * 40ms) steps(var(--lines, 1), end) var(--delay, 0s);
 }
 
 .contact-list li { visibility: hidden; }
 
-.panel.is-open:not(.is-veiled) .contact-list li {
+.panel:is(.is-open, .is-leaving):not(.is-veiled) .contact-list li {
   visibility: visible;
   transition: visibility 0s var(--delay, 0s);
 }
-
-/* (A panel that is leaving keeps all of it in sight until the wave has
-   passed, or the next panel has covered it.) */
-.panel.is-leaving .panel-body:not(.post-body) > p:not(.panel-meta) { clip-path: inset(0); }
-.panel.is-leaving .contact-list li { visibility: visible; }
 
 /* Contact */
 .contact-list li + li { margin-top: clamp(18px, 3.4vh, 34px); }
@@ -1479,7 +1477,7 @@ post-demo { display: block; counter-increment: demo; }
    at a time (js/main.js marks them .prints, with --lines and --delay);
    the rest, further down, is there already. (An animation, not a clip
    that stays: a demo's controls keep their focus rings.) */
-.post.is-open:not(.is-veiled) .prints {
+.post:is(.is-open, .is-leaving):not(.is-veiled) .prints {
   animation: print calc(var(--lines, 1) * 40ms) steps(var(--lines, 1), end) var(--delay, 0s) backwards;
 }
 
@@ -1715,9 +1713,15 @@ post-demo { display: block; counter-increment: demo; }
   .nav, .theme { align-items: flex-end; }
   .theme { flex-direction: column-reverse; }
 
-  /* Three links above the axis: on a short screen their rows close up to
-     fit (4.2em: three lines of type). */
-  .nav { gap: clamp(2px, (var(--line) - var(--gap) - var(--cell-h) / 2 - var(--ov-top) - 4.2em - 8px) / 2, max(0.7em, 12px)); }
+  /* Keep the original label positions. Limit only the invisible padding
+     between touch targets when the links are close together. */
+  .nav {
+    --row-gap: clamp(2px, (var(--line) - var(--gap) - var(--cell-h) / 2 - var(--ov-top) - 4.2em - 8px) / 2, max(0.7em, 12px));
+    gap: var(--row-gap);
+  }
+  @media (pointer: coarse) {
+    .nav a { --chip-y: min(6px, var(--row-gap) / 2); }
+  }
 
   /* More backgrounds than the palettes' two (four have been offered):
      they stand in two columns, in reading order, and so in two rows as
