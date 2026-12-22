@@ -12,7 +12,7 @@ import { createBlog } from "./blog.js";
 import { createClearing } from "./clearing.js";
 import { startCursor } from "./cursor.js";
 import { typeFrame } from "./frame.js";
-import { typeIn, strikeOut, typing, cut } from "./text.js";
+import { typeIn, strikeOut, typing, cut, cutWithin } from "./text.js";
 import { createWave } from "./wave.js";
 
 const $  = (sel, root = document) => root.querySelector(sel);
@@ -117,16 +117,13 @@ function buildIndex(base, list) {
     // (A list with nothing in it says so, where its first row would be.)
     const row = document.createElement("li");
     row.className = "row row-none";
-    row.style.setProperty("--i", 0);
     row.innerHTML = `<span class="row-no">${pad(0)}</span><span class="row-title">Nothing here yet</span>`;
-    list.none = $(".row-title", row);
     rows.append(row);
   }
   for (const item of items) {
     item.base = base;
     const row = document.createElement("li");
     row.className = "row";
-    row.style.setProperty("--i", Math.min(item.index, LATEST));
     row.innerHTML = `
       <a class="row-link" href="#/${base}/${item.slug}" data-action="${action}" data-slug="${item.slug}">
         <span class="row-no">${pad(item.index + 1)}</span>
@@ -143,6 +140,21 @@ function buildIndex(base, list) {
     rows.append(row);
   }
   $(`.nav [data-action="${base}"] .count`).textContent = pad(items.length);
+}
+
+/** Keep the title's rhythm. The smaller lines start a little behind it
+    and type in short groups so a whole abstract can follow quickly. */
+function printIndex(list) {
+  if (calm.matches) return;
+  for (const [index, row] of $$(".row", list.el).entries()) {
+    const delay = 60 + Math.min(index, LATEST) * 70;
+    typeIn($(".row-title", row), { delay, speed: 7 });
+    typeIn($(".row-no", row), { delay, speed: 24 });
+    const meta = $(".row-meta", row);
+    const summary = $(".row-summary", row);
+    if (meta) typeIn(meta, { delay: delay + 115, speed: 11, groupSize: 2 });
+    if (summary) typeIn(summary, { delay: delay + 240, speed: 7, groupSize: 4 });
+  }
 }
 
 /** Frame each project article: counter + close above, prev/next below. */
@@ -264,6 +276,10 @@ document.addEventListener("keydown", (e) => {
 });
 
 addEventListener("popstate", () => render(parse()));
+calm.addEventListener("change", () => {
+  const list = listOf(state.base);
+  if (calm.matches && list) cutWithin(list.el);
+});
 
 function render(next) {
   const prev = state;
@@ -288,13 +304,14 @@ function render(next) {
   updateSheet(); // (first: the page behind a sheet that is closing must be there to take the focus back)
   swapPanels(from, panelOf(next), back);
   back = false;
-  if (next.base !== prev.base) preview(null); // (the pointer is on the nav, not on a row of the list that has gone)
+  if (next.base !== prev.base) {
+    const previous = listOf(prev.base);
+    if (previous) cutWithin(previous.el);
+    preview(null);
+  }
   clearRow(listOf(next.base) ? hovered : null);
   if (listOf(next.base) && next.base !== prev.base) {
-    // The list prints itself, row by row.
-    const { items, none } = lists[next.base];
-    for (const item of items) typeIn(item.rowTitle, { delay: 60 + Math.min(item.index, LATEST) * 70, speed: 7, still });
-    if (none) typeIn(none, { delay: 60, speed: 7, still });
+    printIndex(lists[next.base]);
     strikeCaption();
   } else if (next.base === "home" && prev.base !== "home") {
     typeCaption(120); // back home, the caption types itself in again
@@ -333,6 +350,8 @@ const wipeCanvas = $(".wipe");
 let quiet = null; // a link being handed the focus back from a sheet (see swapPanels)
 const FILL = 520;  // ms
 const CLEAR = 440;
+let filling = null; // the panel beneath the wave and the latest one requested
+let closing = null; // a visible panel currently being uncovered or covered again
 
 /** Whether a panel is a sheet over the whole page: any panel on a small
     screen, a post's on every screen. */
@@ -340,16 +359,30 @@ const isSheet = (panel) => sheetMedia.matches || panel.classList.contains("post"
 
 function swapPanels(from, to, back = false) {
   if (from === to) return;
-  wipe.finish(); // a change still under way lands first
+  // While a fill runs, the destination owns focus but has never been
+  // painted. Keep the same wave over the panel actually in sight. It can
+  // reveal a different destination, or retrace its path on a quick close.
+  const below = filling ? filling.below : from;
+  const reuse = filling && (to === below || (to && isSheet(to) === filling.sheet));
+  // Opening the panel that's still closing should retrace its existing
+  // clip, preserving the text and scroll position already on screen.
+  const retrace = closing && ((!from && to === closing) || (!to && from === closing));
+  if (!reuse && !retrace) {
+    filling = null; // discard a superseded fill without starting its typing
+    wipe.finish();
+  }
   const focusInside = from && from.contains(document.activeElement);
   // A sheet that gives way to a side panel (a step back through history
   // can ask for it) is taken off it: the panel is there beneath, at once.
-  const beneath = !!from && !!to && isSheet(from) && !isSheet(to);
+  const beneath = !!below && !!to && isSheet(below) && !isSheet(to);
   if (from) {
-    from.classList.remove("is-open");
-    from.classList.add("is-leaving"); // in sight until the next one covers it, or the wave has taken it
-    const left = postOf(from);
-    if (left) blog.reading(left, false); // (its demos stop as it goes)
+    from.classList.remove("is-open", "is-veiled");
+    from.inert = true;
+    if (from === below) {
+      from.classList.add("is-leaving");
+      const left = postOf(from);
+      if (left) blog.reading(left, false); // (its demos stop as it goes)
+    }
     if (!to && focusInside) {
       // The focus goes back to where the panel was opened from; failing
       // that (its address was come to directly, or that link is a row of
@@ -369,84 +402,104 @@ function swapPanels(from, to, back = false) {
     // (Veiled in the same change as it opens, unless it is there beneath
     // at once: its styles are worked out once, as its heading takes the
     // focus.)
+    to.inert = false;
     to.classList.add("is-open");
-    if (!beneath) to.classList.add("is-veiled");
+    if (to === below || retrace) {
+      to.classList.remove("is-leaving");
+      const post = postOf(to);
+      if (post) blog.reading(post, true);
+    } else if (!beneath) to.classList.add("is-veiled");
     if (!body.classList.contains("intro")) $("h2", to).focus({ preventScroll: true });
     // A panel opens at its top, and so does a post opened from the list.
     // A post come back to through the history (Back, Forward) is found
     // where the reader left it, as a page is.
     const scroller = $(".panel-scroll", to);
-    if ((fresh || !postOf(to)) && scrolled.delete(scroller)) scroller.scrollTo(0, 0);
+    if (!retrace && (fresh || !postOf(to)) && scrolled.delete(scroller)) scroller.scrollTo(0, 0);
+  }
+  if (retrace) return;
+  if (reuse) {
+    filling.target = to;
+    return;
   }
   if (!to || beneath) {
-    const sheet = isSheet(from);
+    const sheet = isSheet(below);
     wipeCanvas.classList.toggle("over", sheet); // (a sheet covers the frame: the wave goes over it)
     if (beneath) typeOut(to);
+    closing = below;
     wipe.start({
-      rect: from.getBoundingClientRect(),
+      rect: below.getBoundingClientRect(),
       mode: "clear",
       from: sheet ? "top" : "left",
       ms: CLEAR,
-      cover: (px) => { from.style.clipPath = sheet ? `inset(${px}px 0 0 0)` : `inset(0 0 0 ${px}px)`; },
+      rewind: () => below.classList.contains("is-open"),
+      cover: (px) => { below.style.clipPath = sheet ? `inset(${px}px 0 0 0)` : `inset(0 0 0 ${px}px)`; },
       done: () => {
-        from.classList.remove("is-leaving");
-        from.style.clipPath = "";
+        closing = null;
+        below.classList.remove("is-leaving");
+        below.style.clipPath = "";
       },
     });
     return;
   }
   const sheet = isSheet(to);
   wipeCanvas.classList.toggle("over", sheet);
+  filling = { below, target: to, sheet };
   wipe.start({
     rect: to.getBoundingClientRect(),
     mode: "fill",
     from: sheet ? "bottom" : back ? "left" : "right",
     ms: FILL,
+    rewind: () => filling.target === below,
     done: () => {
-      const post = postOf(to);
+      if (!filling) return;
+      const { target } = filling;
+      filling = null;
+      if (target === below) return;
+      const post = postOf(target);
       if (post) blog.reading(post, true); // (brought up to date before it is seen; its demos may run now)
-      typeOut(to); // (set up while still out of sight, so its timings hold from the first frame)
-      from?.classList.remove("is-leaving");
-      to.classList.remove("is-veiled");
+      typeOut(target); // (set up while still out of sight, so its timings hold from the first frame)
+      below?.classList.remove("is-leaving");
+      target.classList.remove("is-veiled");
     },
   });
 }
 
-/** Sets a block up to print a line at a time, `delay` ms from now, `most`
-    lines at the most (main.css runs it from --lines and --delay). */
-function print(block, delay, most = Infinity) {
-  const line = parseFloat(getComputedStyle(block).lineHeight) || 24;
-  block.style.setProperty("--lines", Math.min(most, Math.max(1, Math.round(block.offsetHeight / line))));
-  block.style.setProperty("--delay", `${delay}ms`);
+/** Measure all the lines before setting any delays so the next block's
+    measurement doesn't have to resolve a fresh set of styles. */
+function print(schedule, most = Infinity) {
+  const lines = schedule.map(([block]) => {
+    const height = parseFloat(getComputedStyle(block).lineHeight) || 24;
+    return Math.min(most, Math.max(1, Math.round(block.offsetHeight / height)));
+  });
+  schedule.forEach(([block, delay], i) => {
+    block.style.setProperty("--lines", lines[i]);
+    block.style.setProperty("--delay", `${delay}ms`);
+  });
 }
 
-/** A panel types itself in once it shows: its top line (close, count),
-    then its heading, its spec lines close behind it (their rules typing
-    out as the first key lands), its paragraphs printing a line at a time
-    (a post's as far as the reader can see: printPost), then the steps to
-    the next; the contact links one after another, each row arriving as
-    its link starts to type, then the source line. */
+/** The panel controls type together as the wave ends. The heading and
+    specs follow, then the paragraphs print a line at a time. */
 function typeOut(panel) {
-  for (const label of $$(".panel-top > *", panel)) typeIn(label, { delay: 0, speed: 14, still });
+  if (still) return;
+  for (const label of $$(".panel-top > *, .panel-steps:not([hidden]) a", panel)) typeIn(label, { speed: 14 });
   if (panel === contactPanel) {
     const rows = $$(".contact-list li", panel);
     rows.forEach((row, i) => {
       const delay = 120 + i * 160;
       row.style.setProperty("--delay", `${delay}ms`);
-      typeIn($("a", row), { delay, speed: 30, still });
+      typeIn($("a", row), { delay, speed: 30 });
     });
-    print($(".source", panel), 120 + rows.length * 160);
+    print([[$(".source", panel), 120 + rows.length * 160]]);
     return;
   }
   // (A long heading would hold the page back: what is under it follows it
   // closely instead, as a terminal prints.)
-  const heading = Math.min(typeIn($("h2", panel), { delay: 40, speed: 5, still }), 360);
+  const heading = Math.min(typeIn($("h2", panel), { delay: 40, speed: 5 }), 360);
   const meta = $(".panel-meta", panel);
   meta.style.setProperty("--delay", `${heading + 40}ms`);
-  typeIn(meta, { delay: heading + 40, speed: 6, still });
+  typeIn(meta, { delay: heading + 40, speed: 6 });
   if (postOf(panel)) printPost(panel, heading + 160);
-  else $$(".panel-body > :not(h2, .panel-meta)", panel).forEach((block, i) => print(block, heading + 160 + i * 110));
-  $$(".panel-steps a", panel).forEach((step, i) => typeIn(step, { delay: heading + 300 + i * 120, speed: 14, still }));
+  else print($$(".panel-body > :not(h2, .panel-meta)", panel).map((block, i) => [block, heading + 160 + i * 110]));
 }
 
 /** A post prints as far as the reader can see: the blocks of its first
@@ -454,20 +507,25 @@ function typeOut(panel) {
     of its sections. What is further down is there already. */
 const PRINTED = 12; // the most blocks that print (a tall window's first screen)
 function printPost(panel, start) {
+  if (still) return;
   for (const block of $$(".prints", panel)) block.classList.remove("prints");
   // The first screen's blocks: those that start above its foot, with the
   // sheet at its top. (How many that is follows the window and the
   // layout: main.css.)
   const scroller = $(".panel-scroll", panel);
-  const top = scroller.getBoundingClientRect().top - scroller.scrollTop;
-  const first = [$(".post-lead", panel), ...$$(".post-text > *", panel)]
-    .filter((block) => block.getClientRects().length && block.getBoundingClientRect().top - top < scroller.clientHeight)
-    .slice(0, PRINTED);
-  // (The list of sections, beside the text in a wide window, comes with the text's first lines.)
-  [...first.map((block, i) => [block, start + i * 110]), [$(".post-contents", panel), start + 110]].forEach(([block, delay]) => {
-    print(block, delay, 12);
-    block.classList.add("prints");
-  });
+  const bottom = scroller.getBoundingClientRect().bottom - scroller.scrollTop;
+  const schedule = [];
+  for (const block of [$(".post-lead", panel), ...$(".post-text", panel).children]) {
+    const rect = block.getBoundingClientRect();
+    if (!rect.width && !rect.height) continue;
+    if (rect.top >= bottom) break;
+    schedule.push([block, start + schedule.length * 110]);
+    if (schedule.length === PRINTED) break;
+  }
+  const contents = $(".post-contents", panel);
+  if (!contents.hidden) schedule.push([contents, start + 110]);
+  print(schedule, PRINTED);
+  for (const [block] of schedule) block.classList.add("prints");
 }
 
 // A post's text may come after its sheet has opened: it prints as it lands.
@@ -501,38 +559,63 @@ function updateField() {
 // to the next doesn't flicker back to the index.
 let gapTimer = 0;
 let wanted = 0; // (a post about to be sent for: see below)
+let keyboardPreview = false;
 for (const { el, bySlug: entries } of Object.values(lists)) {
   const rows = $(".index-list", el);
   const entryAt = (target) => entries.get(target.closest(".row-link")?.dataset.slug) || null;
-  rows.addEventListener("pointerover", (e) => {
+  function point(e) {
     const entry = entryAt(e.target);
+    keyboardPreview = false;
     clearTimeout(gapTimer);
+    if (entry && entry === hovered) return;
     clearTimeout(wanted);
     if (entry) {
       preview(entry);
       // A post the pointer rests on is sent for, as it is likely to be
       // opened (not for visitors who asked their browser to save data).
       if (entry.base === "blogs" && !navigator.connection?.saveData) wanted = setTimeout(() => blog.load(entry), 120);
-    } else gapTimer = setTimeout(() => preview(null), 140);
+    } else gapTimer = setTimeout(() => preview(null), 90);
+  }
+  rows.addEventListener("pointerover", (e) => {
+    if (!keyboardPreview && e.pointerType !== "touch") point(e);
+  });
+  // Tab can scroll a different row under a stationary mouse. Only actual
+  // pointer movement should take the highlight back from the keyboard.
+  rows.addEventListener("pointermove", (e) => {
+    if (keyboardPreview && e.pointerType !== "touch" && (e.movementX || e.movementY)) point(e);
   });
   rows.addEventListener("pointerleave", () => {
     clearTimeout(gapTimer);
     clearTimeout(wanted);
-    preview(null);
+    if (!keyboardPreview) preview(null);
   });
   rows.addEventListener("focusin", (e) => {
-    if (e.target !== quiet || e.target.matches(":focus-visible")) preview(entryAt(e.target));
+    clearTimeout(gapTimer);
+    keyboardPreview = e.target.matches(":focus-visible");
+    // A tap can synthesize mouse focus after pointerleave. It opens the
+    // sheet directly and must not leave a dimmed list behind it.
+    if (keyboardPreview || (!hoverless.matches && e.target !== quiet)) preview(entryAt(e.target));
   });
-  rows.addEventListener("focusout", (e) => { if (!rows.contains(e.relatedTarget)) preview(null); });
+  rows.addEventListener("focusout", (e) => {
+    if (rows.contains(e.relatedTarget)) return;
+    if (keyboardPreview || hoverless.matches || !hovered?.link.matches(":hover")) preview(null);
+    keyboardPreview = false;
+  });
 }
 
 /** The entry under the pointer (or the keyboard's focus) in its list: the
     band previews its signature, and makes way for its row. */
 function preview(entry) {
   if (hovered === entry) return;
-  if (hovered) $(".index-list", lists[hovered.base].el).classList.remove("has-hover");
+  if (hovered) {
+    hovered.row.classList.remove("is-preview");
+    if (hovered.base !== entry?.base) hovered.row.parentElement.classList.remove("has-hover");
+  }
   hovered = entry || null;
-  if (hovered) $(".index-list", lists[hovered.base].el).classList.add("has-hover");
+  if (hovered) {
+    hovered.row.classList.add("is-preview");
+    hovered.row.parentElement.classList.add("has-hover");
+  }
   updateField();
   clearRow(listOf(state.base) ? hovered : null);
 }
@@ -545,22 +628,20 @@ function preview(entry) {
    on answering the pointer there instead of going blank under it. */
 const rowWords = new Map(); // project or post -> its row's words, from the first time it is pointed at
 let cleared = null;         // the one whose row the band has made way for
-let settled = 0;
 
 function clearRow(entry) {
   if (cleared === entry) return;
-  if (cleared) rowWords.get(cleared).hide();
+  if (cleared) rowWords.get(cleared).hide({ defer: !!entry });
   cleared = entry || null;
-  clearTimeout(settled);
   if (!cleared) return;
   if (!rowWords.has(cleared)) {
     // (Its arrow is not text: it is set down as a mark, after the number.)
-    rowWords.set(cleared, clearing.add(cleared.link, { marks: { ".row-no": `${pad(cleared.index + 1)} ->` }, gather: true }));
+    rowWords.set(cleared, clearing.add(cleared.link, {
+      marks: { ".row-no": `${pad(cleared.index + 1)} ->` },
+      gather: true, title: cleared.rowTitle,
+    }));
   }
   rowWords.get(cleared).show();
-  // The title steps over a character once its arrow has typed (main.css):
-  // the row is measured again where it then stands.
-  settled = setTimeout(() => clearing.refresh(), 280);
 }
 
 /* --------------------------------------------------------------------------

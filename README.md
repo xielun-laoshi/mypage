@@ -514,10 +514,13 @@ band's, so its strokes close up), in a small face of capitals drawn for it:
 five rows tall, every stroke a single cell wide, so it reads slender and
 light (the plain name stays for screen readers; a name with a letter the
 face lacks is drawn from Lekton's own capitals instead).
-It develops as the intro ends, each cell rising through the characters to
+Navigation sits above the upper ruler. The background and palette
+controls sit below the lower ruler. The name stays centered vertically
+in the top margin.
+The name develops as the intro ends, each cell rising through the characters to
 its own, and a ripple spreads through it from where the pointer comes onto
 it, out to both ends. Choices stand in
-typed brackets (`[ Waves ]`), a hovered row types out an arrow (`01 ->`),
+typed brackets (`[ Mono ]`), a highlighted row shows an arrow (`01 ->`),
 a project's specs sit between typed rules, and the caption's cursor waits
 after it. A panel's edge is typed too: broken bars (`¦`) down every row,
 crossing the rulers in a `+`, with the panel's edge set on one of the
@@ -530,7 +533,13 @@ words it is the character alone, so the ring never blanks a letter out);
 it keeps the old lens's elastic follow, squash and stretch, and sizes.
 Without scripts the name and the frame stay plain.
 
-Nothing on the page glides or fades; it is typed. A panel arriving fills
+When you point to a project or tab to it, the arrow, title and neighboring
+rows change together over 160 ms. The field makes room for the title at
+its destination from the start. Moving directly to another row gives the
+field both changes together. A stationary pointer leaves keyboard focus in
+control, even when tabbing scrolls the list.
+
+A panel arriving fills
 its place with the band's characters, cell by cell in a drift from the side
 it comes from (from below on a phone, from the left when stepping back to
 the project before), each cell stepping up through `.-:+*<xo#0%@` into
@@ -539,10 +548,12 @@ by key, its specs with their rules typing out, its paragraphs printing a
 line at a time (`js/wave.js`, `js/main.js`). A panel leaving is taken by
 the same wave: as it passes, each cell blanks over the panel's words, then
 steps back down through the characters into the page, so the words go
-with the wave, not all at once ahead of it. Brackets are struck, `[`
-and then `]`; a hovered row's title steps over a character as its arrow
-types; the steps' arrows grow a dash (`<--`, `-->`); the close link stands
-in brackets (`[ x CLOSE ]`). The intro's ruler types out a column at a
+with the wave. Closing during an opening can run the wave back to its
+starting point. Reopening the same panel mid-close also reverses the wave
+and keeps the scroll position. Choosing another project mid-wave changes the destination
+without printing the skipped project. Close, Prev and Next type together
+as the wave finishes. The arrows grow a dash (`<--`, `-->`) without moving
+the links. The intro's ruler types out a column at a
 time, the rulers part a row at a time, and the frame's labels type in as
 it ends. The caption is struck out, key by key from its end, when the
 page leaves home, and types itself in again when you come back.
@@ -680,12 +691,13 @@ numbered figure, its title the caption:
 `![What it shows](picture.svg "The caption under it")`. Addresses are
 taken from the post's own folder. A heading can be linked to from the
 post's own text by its words (`[as said above](#from-light-to-ink)`).
-HTML is let through as it is, for anything Markdown has no word for.
+Posts are trusted site content. The reader preserves authored HTML.
 
 ### Demos
 
-A post can hold live things. Each is an ES module in the post's folder,
-set in the text where it belongs:
+A post can hold live demos. Each one loads a `.js` or `.mjs` module.
+The loader checks that its resolved address is inside the post's folder
+on this site. A demo can be embedded directly in the text.
 
 ```html
 <post-demo src="light.js" title="A light, typed" wide>

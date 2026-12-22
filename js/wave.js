@@ -133,7 +133,7 @@ void main() {
 `;
 
 /** A canvas for waves (added to the page, with class `name`), and
-      start({ rect, mode, from, ms, palettes, clock, cover, done })  a wave
+      start({ rect, mode, from, ms, palettes, clock, rewind, cover, done })  a wave
               over `rect` (px): mode "fill" covers it, "clear" uncovers it,
               taking what is there as it passes, "turn" turns it over from
               one palette to another (`palettes`: [old, new], each { ink,
@@ -144,7 +144,8 @@ void main() {
               is the side the wave sets off from ("left", "right", "top",
               "bottom"), or a point of the page ({ x, y }) it spreads from.
               `clock()`, if given, says how far the run has come (0–1), in
-              place of the time since it began. `cover(px)` is told, while
+              place of the time since it began. A timed wave can retrace
+              its steps while `rewind()` is true. `cover(px)` is told, while
               a wave clears or turns, how far in from that side (or out
               from that point) everything is under it: what lies beneath
               can be cut away, or changed, to there. `done` runs as the
@@ -307,7 +308,7 @@ export function createWave({ still = false, name = "wipe" } = {}) {
     linger = setTimeout(() => { canvas.width = canvas.height = 1; }, LINGER);
   }
 
-  function start({ rect, mode = "fill", from = "right", ms = 500, palettes = null, ground = null, clock = null, cover = null, done = null }) {
+  function start({ rect, mode = "fill", from = "right", ms = 500, palettes = null, ground = null, clock = null, rewind = null, cover = null, done = null }) {
     finish();
     if (still || !rect || rect.width < 1 || rect.height < 1 || !init()) {
       done?.();
@@ -383,12 +384,16 @@ export function createWave({ still = false, name = "wipe" } = {}) {
         if (reached !== covered) cover(covered = reached);
       }
     };
-    const begin = performance.now();
+    let last = performance.now(), progress = 0;
     const tick = () => {
       if (!run) return;
-      const p = Math.min(Math.max(clock ? Number(clock()) || 0 : (performance.now() - begin) / ms, 0), 1);
-      draw(p);
-      if (p >= 1) finish();
+      const now = performance.now();
+      const backwards = rewind?.();
+      const step = (now - last) / ms;
+      last = now;
+      progress = clock ? Number(clock()) || 0 : progress + (backwards ? -step : step);
+      draw(Math.min(Math.max(progress, 0), 1));
+      if (backwards ? progress <= 0 : progress >= 1) finish();
       else run.frame = requestAnimationFrame(tick);
     };
     run = { done, frame: 0 };
@@ -420,8 +425,8 @@ export function createWave({ still = false, name = "wipe" } = {}) {
       stay so. Nor while a wave runs: the strip struck is the one the
       program reads, in place of the wave's own.) */
   function prepare(mode = "fill") {
-    if (still || !init()) return;
-    if (mode === "clear" && (run || !faceIn())) return;
+    if (still || run || !init()) return;
+    if (mode === "clear" && !faceIn()) return;
     const { cell: [cw, ch], palette } = measure();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     try {

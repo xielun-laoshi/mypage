@@ -1550,20 +1550,26 @@ export function createScreen(canvas, { theme = "dark", still = false, onRestore 
     setWay(goal, { settle = false, gather = null } = {}) {
       if (broken || lost || gone || !way) return;
       if (goal && goal.length !== way.goal.length) return;
-      if (goal) {
-        way.goal.set(goal);
-        for (let i = 0; i < goal.length; i++) if (goal[i]) way.data[i * 4 + 1] = gather?.[i] ? 255 : 0;
-      } else way.goal.fill(0);
-      if (settle || still) {
+      const jump = settle || still;
+      if (goal) way.goal.set(goal);
+      else way.goal.fill(0);
+      // Update the gathering marks and find the moving cells in one pass.
+      // Compare at the precision of way.now so settled edges stay asleep.
+      let count = 0, changed = false;
+      for (let i = 0; i < way.goal.length; i++) {
+        const amount = way.goal[i];
+        if (amount) {
+          const mark = gather?.[i] ? 255 : 0;
+          if (way.data[i * 4 + 1] !== mark) changed = true;
+          way.data[i * 4 + 1] = mark;
+        }
+        if (!jump && Math.fround(amount / 255) !== way.now[i]) way.live[count++] = i;
+      }
+      if (jump) {
         try { part(0, true); } catch (error) { return failed(error); }
       } else {
-        // The cells that have somewhere to go.
-        let count = 0;
-        for (let i = 0; i < way.now.length; i++) {
-          if (way.goal[i] / 255 !== way.now[i]) way.live[count++] = i;
-        }
         way.count = count;
-        way.moving = count > 0;
+        way.moving = count > 0 || changed;
       }
       stale = true;
       arm();
