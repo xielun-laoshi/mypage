@@ -121,7 +121,7 @@
   --typed-firm: 0 0 0 currentColor, 0 0 0 currentColor, 0 0 0 currentColor;
 }
 
-.name-art, .axis, .cursor, .panel::before, .panel::after, .panel-meta::before, .panel-meta::after,
+.name-art, .axis, .panel::before, .panel::after, .panel-meta::before, .panel-meta::after,
 .code::before, .code::after, post-demo::before, post-demo::after, .post-text hr:not(.demo-stage *)::before, .post-progress {
   text-shadow: var(--typed-firm, none);
 }
@@ -1486,53 +1486,61 @@ post-demo { display: block; counter-increment: demo; }
   to   { clip-path: inset(0); }
 }
 
-/* --------------------------------------------------------------------------
-   Cursor: a ring typed in characters (js/cursor.js draws and moves it), in
-   the rulers' type. Its block of 15 × 13 cells is centered on the pointer;
-   each of the ring's characters is set in a cell of paper, so that over the
-   band the ring cuts a clean circle through the band's own characters (on
-   paper, it is the characters alone). (Those cells lie on the band, so
-   their paper is the band's ground where it has its own.)
-   -------------------------------------------------------------------------- */
-
+/* Mirror the rulers' dash on either side of the central tick.
+   Rotating the pair keeps opposite arms on the same pixel row. */
 .cursor {
+  display: none;
   position: fixed;
   z-index: 100;
-  top: calc(-6.5 * var(--cell-h));
-  left: calc(-7.5 * var(--cell-w));
-  font: 700 9px / var(--cell-h) var(--type); /* (bold: a shade over the band's own) */
-  letter-spacing: var(--typed-track);
-  white-space: pre;
-  color: var(--ink);
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
   pointer-events: none;
-  will-change: transform; /* (smoothed in grays, see .name-art) */
+  user-select: none;
+  font: var(--typed-weight) 9px / var(--cell-h) var(--type);
+  text-rendering: geometricPrecision;
+  text-anchor: middle;
+  paint-order: stroke fill;
+  will-change: transform;
 }
 
-.cursor i {
-  display: inline-block;
-  width: var(--cell-w);
-  height: var(--cell-h);
-  padding-left: calc(var(--typed-track) / 2); /* centered in its cell */
-  vertical-align: top;
-  font-style: normal;
-  background: var(--band, var(--bg));
+/* Lekton's hyphen sits lower in the regular cut than in bold. */
+#cursor-dash {
+  transform: translate(calc(var(--cell-w) + 1px + var(--spread, 0px)), var(--dash-baseline, 2.5px));
 }
 
-/* Over a link or reading text, the ring's characters are set over the
-   words without blanking them out; so is any one of them that lies over a
-   word on the band, or off the band (.bare, js/cursor.js). */
-.cursor:is([data-state="link"], [data-state="text"]) i,
-.cursor i.bare { background: none; }
-
-/* (Every cell of the block is there; those the ring is not in are hidden,
-   each keeping a character's room.) */
-.cursor i.off { visibility: hidden; }
-
-.is-sweeping .cursor { visibility: hidden; }
-
-@media (hover: none) {
-  .cursor { display: none; }
+@media (min-resolution: 1.5dppx) {
+  #cursor-dash { --dash-baseline: 2.16px; }
 }
+
+.cursor-shade {
+  opacity: 0;
+  fill: var(--ink-2);
+  fill-opacity: 0.48;
+  stroke: var(--ink-2);
+  stroke-opacity: 0.38;
+  stroke-width: 0.35;
+}
+
+.cursor-ink {
+  fill: var(--ink);
+  fill-opacity: 0.88;
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  stroke-opacity: 0.82;
+  stroke-linejoin: round;
+  transition: stroke-opacity 140ms ease-out;
+}
+
+/* Keep the paper edge from cutting through links and reading text. */
+.cursor.over-copy .cursor-ink { stroke-opacity: 0.12; }
+
+/* Suppress the native pointer only while the plus is on screen. */
+body.has-cursor:not(.is-sweeping) { cursor: none; }
+body.has-cursor:not(.is-sweeping) :is(a[href], button, summary, input[type="range"]) { cursor: none; }
+body.has-cursor:not(.is-sweeping) .cursor { display: block; }
 
 /* --------------------------------------------------------------------------
    Intro: a line draws across the middle, then parts into the two axes and

@@ -434,7 +434,6 @@ export function createBlog(into, { column = (x) => x } = {}) {
         el.rel = "noopener";
       }
     }
-    for (const block of held.content.querySelectorAll("p, li, blockquote")) block.dataset.cursor = "text";
     // Code stands between rules, its language named (main.css: .code); it
     // and a table can be reached, to scroll them sideways by key.
     for (const pre of held.content.querySelectorAll("pre")) {

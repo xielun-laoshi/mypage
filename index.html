@@ -34,7 +34,19 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body class="intro" data-theme="dark" data-view="home" data-overlay="">
-  <div class="cursor" hidden aria-hidden="true"></div>
+  <svg class="cursor" viewBox="-20 -20 40 40" aria-hidden="true" focusable="false">
+    <use class="cursor-shade" href="#cursor-marks"></use>
+    <g class="cursor-ink">
+      <g id="cursor-marks">
+        <text class="cursor-center" y="2.54">+</text>
+        <g id="cursor-row">
+          <text id="cursor-dash">-</text>
+          <use href="#cursor-dash" transform="scale(-1 1)"></use>
+        </g>
+        <use href="#cursor-row" transform="rotate(90)"></use>
+      </g>
+    </g>
+  </svg>
 
   <header class="masthead">
     <h1 class="name"><a href="#/" data-action="home">Sheron Yang</a></h1>
@@ -210,7 +222,7 @@
   <noscript>
     <style>
       html, body { height: auto; overflow: auto; }
-      .band, .axis, .readout, .index, .cursor, .footer, .nav, .panel-close { display: none; }
+      .band, .axis, .readout, .index, .footer, .nav, .panel-close { display: none; }
       .name { position: absolute; }
       main { padding: 24vh var(--edge) 20vh; }
       .intro :is(.nav, .about), .panel :is(.panel-top, .panel-body > *, .contact-list li) { opacity: 1; transform: none; visibility: visible; clip-path: none; }

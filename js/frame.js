@@ -268,7 +268,7 @@ export function typeFrame({ still = false } = {}) {
   /** The band's rows, carried over the whole page, so that everything typed
       sits on one grid: the band itself (its first and last rows reach past
       the two lines by --ov-top and --ov-bottom: see rowsBetween), the
-      rulers on the rows just outside it, the cursor, and the panels' edge,
+      rulers on the rows just outside it, and the panels' edge,
       typed down every row as broken bars (`¦`) that cross the rulers in a
       `+` (--column, from the row at --grid-y, the first that starts on
       screen or above it). */
