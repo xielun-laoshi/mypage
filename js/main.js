@@ -64,9 +64,7 @@ const field = createBackground(band, {
 });
 makeWay = field.clear;
 document.fonts?.ready.then(() => clearing.refresh()); // (words measure differently in the page's own face)
-// The ring is set on paper where it crosses the band's characters, and
-// over words (or a panel) it is the characters alone.
-startCursor($(".cursor"), { paper: (x, y) => overField(x, y) && !clearing.cleared(x, y) });
+startCursor($(".cursor"), calm);
 
 /* --------------------------------------------------------------------------
    Content: one entry per project <article>, in document order. Each gets a
@@ -172,7 +170,6 @@ function buildPanels() {
     meta.className = "panel-meta";
     meta.textContent = p.meta.join("\n"); // one typed line each (white-space: pre-line)
     heading.after(meta);
-    for (const para of $$("p", content)) if (para !== meta && !para.querySelector("a")) para.dataset.cursor = "text";
 
     const top = document.createElement("div");
     top.className = "panel-top";

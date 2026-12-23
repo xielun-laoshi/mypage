@@ -78,9 +78,7 @@ const same = (a, b) => a.length === b.length && a.every((value, i) => value === 
                                 meanwhile, where a cursor waits), or at once
                           hide({ delay, over })  they have gone: struck out
                                 from the end over `over` ms, or at once
-      refresh()         measures again (the layout has changed)
-      cleared(x, y)     whether the cell under a point of the page has made
-                        way entirely (a word's ink is there) */
+      refresh()         measures again (the layout has changed) */
 export function createClearing({ band, apply, still = false }) {
   const words = [];
   const board = document.createElement("canvas");
@@ -476,13 +474,5 @@ export function createClearing({ band, apply, still = false }) {
     },
 
     refresh,
-
-    cleared(x, y) {
-      if (!goal || !grid || !rect) return false;
-      const c = Math.floor((x - rect.left - grid.origin[0]) / grid.cell[0]);
-      const r = Math.floor((y - rect.top - grid.origin[1]) / grid.cell[1]);
-      if (c < 0 || r < 0 || c >= grid.cols || r >= grid.rows) return false;
-      return goal[r * grid.cols + c] === 255;
-    },
   };
 }

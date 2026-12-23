@@ -15,10 +15,10 @@ This is the sourcecode for my personal website.
 | `js/frame.js` | The frame typed to match: the rulers on the axes and their carets on the band's grid, the panels' typed edge, the name lettered in the band's characters, and the frame's moves as stairs a character at a time; and the band's own height, a whole count of rows that reaches from ruler to ruler |
 | `js/wave.js` | The waves typed over the page, drawn by the GPU: a panel's place filling with the band's characters cell by cell, the wave that takes a panel as it passes, and a change of theme turning the whole page over from the switch |
 | `js/clearing.js` | Where the band's characters make way for the words set over it (the caption, the readout, the row pointed at): every cell's distance from the letters' own ink, and which words the band gathers at where the pointer is on them (a list's row) |
+| `js/cursor.js` | The ASCII cross, its trailing shade and the way its characters respond to links and clicks |
 | `js/stage.js` | WebGL 2 lifecycle and framing helpers for the flower field (preloaded with the page) and the hidden Slats and Topography |
 | `js/slats.js`, `js/topography.js` | Plain-JS ports of React Bits Micro Slats and Topography |
 | `js/flowers.js` | The Flower Field background: a meadow of flowers modelled one by one (stem, leaves and a bloom of one of thirteen kinds), planted in clusters, the camera that drifts over it and turns a little with the pointer, the flowers that come up under the pointer (more the longer it stays), the band of wind a press sends through them, the change between Mono and Color, and Mono's own grays and light; drawn out of sight as a picture in parts for the screen to type |
-| `js/cursor.js` | The elastic cursor: a ring typed in characters on the page's grid |
 | `js/text.js` | The typewriter: text types itself in, a key at a time, on one clock locked to the display's frames |
 | `js/blog.js` | The blog: a sheet for each post, a post's text fetched and set when it is first wanted, the list of its sections, and `<post-demo>`, the frame a post's live demos run in |
 | `js/markdown.js` | A small Markdown reader for the posts, fetched with the first post opened |
@@ -151,8 +151,7 @@ picture in parts (`PARTS`, `OWN` in `js/ascii.js`):
   the page's: 6 px type, 2.25 times as many characters as the page's 9 px
   has, a character to a cell. On a band 500 px high the nearest ox-eye
   daisies are some nine characters across, the nearest cosmos thirteen. The
-  page's own grid does not change: the rulers, the name, the cursor and
-  the clearings stay on it.
+  rulers, the name and the clearings stay on the page's own grid.
   (Of three sizes tried side by side, 9, 7.5 and 6 px, the finest was
   chosen by eye; `OWN.size`.)
 - **Its own colors.** With **Color** each character is struck in the color
@@ -525,12 +524,16 @@ a project's specs sit between typed rules, and the caption's cursor waits
 after it. A panel's edge is typed too: broken bars (`¦`) down every row,
 crossing the rulers in a `+`, with the panel's edge set on one of the
 band's columns. The band's rows run on over the whole page, and everything
-typed sits on them. The pointer's ring is typed in `+` after Nomad-1217's
-[ASCII Circles](https://www.deviantart.com/nomad-1217/art/ASCII-Circles-36824821):
-drawn into whole cells of the grid, so over the band its characters take
-the place of the band's own (each is set on a cell of paper there; over
-words it is the character alone, so the ring never blanks a letter out);
-it keeps the old lens's elastic follow, squash and stretch, and sizes.
+typed sits on them.
+
+The pointer repeats the rulers' `-+-` at the click point. Four short
+dashes sit one ruler column plus 1px from the center, with the top and bottom
+dashes turned vertically. They open over links and pull in on a press.
+A softer, slightly heavier copy follows and fades as it catches up.
+The cross stays visible over project details, posts and charts. Its dark
+edge fades over text so you can read and select it. The animation stops
+when the pointer settles. Reduced motion hides the shade and makes the
+other changes immediate.
 Without scripts the name and the frame stay plain.
 
 When you point to a project or tab to it, the arrow, title and neighboring
@@ -859,6 +862,5 @@ site.
 Some design and composition ideas come from Keita Yamada's Portfolio: https://p5aholic.me/
 The typed (ASCII) backgrounds take their idea from Dragonfly's site: https://dragonfly.com/
 The ThreeJS animation got its ideas and is referenced from: https://codepen.io/Callum-Martin/pen/KoaMgM
-The elastic cursor idea comes from: https://codepen.io/gusevdigital/pen/MWxyXRa
-The cursor's typed ring follows Nomad-1217's ASCII Circles: https://www.deviantart.com/nomad-1217/art/ASCII-Circles-36824821
+The crosshair pointer takes inspiration from [Pablo Galindo Salgado's site](https://pablogsal.com/).
 Hope you enjoyed the design!
